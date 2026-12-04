@@ -6,7 +6,7 @@ from PySide6.QtCore import QObject,QTimer,QUrl,Qt
 from PySide6.QtGui import QAction,QColor,QFont,QPainter,QPainterPath,QLinearGradient
 from PySide6.QtWidgets import QDockWidget,QWidget,QVBoxLayout,QApplication,QLabel,QLineEdit,QPushButton,QHBoxLayout,QGraphicsDropShadowEffect
 from PySide6.QtWebEngineWidgets import QWebEngineView
-from PySide6.QtWebEngineCore import QWebEnginePage
+from PySide6.QtWebEngineCore import QWebEnginePage,QWebEngineSettings
 from media_view import MediaView
 from yoru_platforms import media_url,same_media
 
@@ -81,6 +81,19 @@ class Yoru(QObject):
         self.attach_button=SweepButton('Synchroniser cet onglet');self.attach_button.setObjectName('primary');self.attach_button.clicked.connect(self.primary_action);self.attach_button.hide();layout.addWidget(self.attach_button)
         self.next_hint=QLabel('Commence ici : crée ta soirée ou colle le lien de ton ami.');self.next_hint.setWordWrap(True);self.next_hint.setStyleSheet('background:#0d0b10;color:#bcb3c6;border:1px solid #32232d;border-radius:12px;padding:13px;font-size:12px');layout.addWidget(self.next_hint)
         help_button=QPushButton('Mes amis et invitations');help_button.clicked.connect(self.open_site);layout.addWidget(help_button)
+        self.trailer_card=QWidget()
+        self.trailer_layout=QVBoxLayout(self.trailer_card)
+        self.trailer_layout.setContentsMargins(0,0,0,0)
+        self.trailer_button=SweepButton('▶ Bande-annonce')
+        self.trailer_button.clicked.connect(self.play_trailer)
+        self.trailer_layout.addWidget(self.trailer_button)
+        self.trailer_card.hide()
+        layout.addWidget(self.trailer_card)
+        self.trailer_player=None
+        self.trailer_id=''
+        self.trailer_timer=QTimer(self)
+        self.trailer_timer.timeout.connect(self.refresh_trailer)
+        self.trailer_timer.start(500)
         layout.addStretch()
         self.leave_button=QPushButton('Quitter la soirée');self.leave_button.setObjectName('textButton');self.leave_button.clicked.connect(self.leave_room);self.leave_button.hide();layout.addWidget(self.leave_button)
         note=QLabel('Les commandes restent dans Neociné.');note.setObjectName('muted');note.setWordWrap(True);layout.addWidget(note)
@@ -93,6 +106,42 @@ class Yoru(QObject):
         self.dock.setFeatures(QDockWidget.DockWidgetFeature.NoDockWidgetFeatures);self.dock.setFloating(False);self.dock.setMinimumWidth(276);self.dock.setMaximumWidth(310);self.dock.hide()
         action=QAction('YORU · Regarder ensemble',browser);action.setShortcut('Ctrl+Shift+Y');action.triggered.connect(self.show);browser.addAction(action);self.action=action;browser.bar.addAction(action)
         QTimer.singleShot(1800,self.offer_reconnect)
+    def refresh_trailer(self):
+        view=self.browser.current()
+        info=getattr(view,'trailer_info',None) or {}
+        video_id=info.get('id','') if isinstance(view,MediaView) and info.get('url')==view.url().toString() else ''
+        if not isinstance(video_id,str) or not re.fullmatch(r'[A-Za-z0-9_-]{11}',video_id):
+            video_id=''
+        if video_id!=self.trailer_id:
+            self.trailer_id=video_id
+            if self.trailer_player:
+                self.trailer_player.hide()
+                self.trailer_player.deleteLater()
+                self.trailer_player=None
+            self.trailer_button.show()
+            self.trailer_card.setVisible(bool(video_id))
+    def play_trailer(self):
+        if not self.trailer_id or self.trailer_player:return
+        player=QWebEngineView(self.trailer_card)
+        player.setMinimumHeight(200)
+        player.settings().setAttribute(QWebEngineSettings.WebAttribute.FullScreenSupportEnabled,True)
+        player.settings().setAttribute(QWebEngineSettings.WebAttribute.PlaybackRequiresUserGesture,False)
+        self.trailer_player=player
+        def fullscreen(request):
+            request.accept()
+            if request.toggleOn():
+                self.trailer_layout.removeWidget(player)
+                player.setWindowFlag(Qt.WindowType.Window,True)
+                player.showFullScreen()
+            else:
+                player.setWindowFlag(Qt.WindowType.Window,False)
+                self.trailer_layout.addWidget(player)
+                player.showNormal()
+        player.page().fullScreenRequested.connect(fullscreen)
+        player.setHtml('<meta name="referrer" content="strict-origin-when-cross-origin"><body style="margin:0;background:#000"><iframe title="Bande-annonce" style="border:0;width:100%;height:100vh" allow="autoplay; fullscreen; encrypted-media" allowfullscreen src="https://www.youtube-nocookie.com/embed/'+self.trailer_id+'?autoplay=1"></iframe></body>',QUrl(ORIGIN+'/'))
+        self.trailer_layout.addWidget(player)
+        self.trailer_button.hide()
+        player.show()
     def last_room_path(self):
         if getattr(self.browser,'private',False) or not getattr(self.browser,'root',None):return None
         profile=re.sub(r'[^a-zA-Z0-9_-]','_',str(getattr(self.browser,'data',{}).get('active','default')))

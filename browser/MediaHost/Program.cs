@@ -302,6 +302,13 @@ sealed class MediaWindow : Form
             web.CoreWebView2.WebMessageReceived += (_,e)=>{
                 try {
                     if(e.WebMessageAsJson.Length>20000)return;
+                    var moviePage=new Uri(e.Source);
+                    if(moviePage.Host is "neocine.xyz" or "www.neocine.xyz"){
+                        using var message=JsonDocument.Parse(e.WebMessageAsJson);
+                        if(message.RootElement.TryGetProperty("type",out var kind)&&kind.GetString()=="yoru-trailer"){
+                            Send(new {type="yoru-trailer",value=message.RootElement});return;
+                        }
+                    }
                     if(ForwardYoruAction(e.WebMessageAsJson,null))return;
                     var page=new Uri(web.CoreWebView2.Source);var sender=new Uri(e.Source);
                     if(page.Scheme!="https"||sender.GetLeftPart(UriPartial.Authority)!=page.GetLeftPart(UriPartial.Authority))return;

@@ -1,4 +1,4 @@
-param(
+﻿param(
     [Parameter(Mandatory=$true)][string]$Archive,
     [Parameter(Mandatory=$true)][string]$Sha256,
     [Parameter(Mandatory=$true)][string]$InstallPath,
@@ -29,7 +29,7 @@ try {
     finally { $archiveStream.Dispose();$hasher.Dispose() }
     if ($actualHash -ne $Sha256) { throw 'Empreinte du paquet incorrecte.' }
     $process=Get-Process -Id $ParentPid -ErrorAction SilentlyContinue
-    if ($process -and -not $process.WaitForExit(60000)) { throw 'Nova est encore en cours d’utilisation.' }
+    if ($process -and -not $process.WaitForExit(60000)) { throw 'Nova est encore en cours d''utilisation.' }
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $zip=[IO.Compression.ZipFile]::OpenRead($archiveFull)
     try {

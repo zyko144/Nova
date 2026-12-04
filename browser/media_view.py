@@ -31,6 +31,7 @@ class MediaView(QWidget):
     securityEvent = Signal(object)
     mediaPaused = Signal(int)
     yoruSample = Signal(object)
+    trailer_info = None
     def __init__(self,url,profile,parent=None):
         super().__init__(parent)
         self._url=QUrl(url); self._title='Vidéo'; self.buffer=b''; self.ready=False
@@ -69,6 +70,9 @@ class MediaView(QWidget):
             try: event=json.loads(line)
             except (ValueError,UnicodeError): continue
             kind=event.get('type'); value=event.get('value')
+            if kind=='yoru-trailer':
+                self.trailer_info=value
+                continue
             if kind=='yoru-sample':self.yoruSample.emit(value);continue
             if kind=='thumbnail':
                 try:
