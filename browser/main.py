@@ -869,7 +869,10 @@ class Browser(Features,QMainWindow):
         own_search=bool(self.search_base) and url.toString().startswith(self.search_base)
         query=parse_qs(urlsplit(url.toString()).query).get('q',[''])[0] if own_search else ''
         display='nova://search'+('?q='+quote_plus(query) if query else '') if own_search else '' if url.scheme()=='about' else url.toString()
-        if force or not self.address.hasFocus():self.address.setText(display)
+        # On Windows a background load can briefly clear global focus while the
+        # address field is still this window's selected input.
+        editing_address=self.address.hasFocus() or self.focusWidget() is self.address
+        if force or not editing_address:self.address.setText(display)
         self.address.setToolTip('Nova Search · index indépendant sur cet appareil' if own_search else 'HTTPS : connexion chiffrée' if url.scheme()=='https' else 'Vérifiez le protocole et le domaine avant de saisir des données.')
         view=self.current()
         back=isinstance(view,InternalPage) or (view.can_back or view.previous_view is not None if isinstance(view,MediaView) else view.history().canGoBack() if isinstance(view,QWebEngineView) else False)

@@ -4,7 +4,7 @@ from pathlib import Path
 from urllib.parse import urlsplit,parse_qs
 from PySide6.QtCore import QObject,QTimer,QUrl,Qt
 from PySide6.QtGui import QAction,QColor,QFont,QPainter,QPainterPath,QLinearGradient
-from PySide6.QtWidgets import QDockWidget,QDialog,QWidget,QVBoxLayout,QApplication,QLabel,QLineEdit,QPushButton,QHBoxLayout,QGraphicsDropShadowEffect
+from PySide6.QtWidgets import QDockWidget,QDialog,QScrollArea,QWidget,QVBoxLayout,QApplication,QLabel,QLineEdit,QPushButton,QHBoxLayout,QGraphicsDropShadowEffect
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWebEngineCore import QWebEnginePage,QWebEngineSettings
 from media_view import MediaView
@@ -96,6 +96,7 @@ class Yoru(QObject):
         self.trailer_card.hide()
         layout.addWidget(self.trailer_card)
         self.trailer_popup=None
+        self.trailer_title=''
         self.trailer_offered=set()
         self.trailer_key=None
         self.trailer_id=''
@@ -109,8 +110,19 @@ class Yoru(QObject):
         close_row=QHBoxLayout();close_row.addStretch();close_button=QPushButton('×');close_button.setAccessibleName('Fermer le panneau YORU');close_button.setFixedSize(28,28);close_button.setStyleSheet('background:#080808;border:1px solid #49202a;border-radius:14px;color:#ff677f;padding:0;font-size:20px');close_button.clicked.connect(self.dock.hide);close_row.addWidget(close_button);layout.insertLayout(0,close_row)
         heading.hide();note.hide()
         panel.setStyleSheet(panel.styleSheet()+"QWidget#yoruPanel{background:transparent;border:1px solid #3b1b24;border-radius:18px}QLabel#yoruLogo{font-size:23px}QLabel{font-size:13px}QPushButton{background:#171316;border:1px solid #3b2730;border-radius:10px;padding:10px;font-size:13px}QPushButton#primary{background:#e52a43;border:1px solid #ff657c;border-radius:10px}")
-        wrapper=QWidget();wrapper.setStyleSheet('background:#09090b');wrap=QVBoxLayout(wrapper);wrap.setContentsMargins(10,14,10,14);wrap.addWidget(panel);wrap.addStretch();panel.setMaximumHeight(540)
-        self.dock.setTitleBarWidget(QWidget());self.dock.setWidget(wrapper);browser.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea,self.dock)
+        wrapper=QWidget()
+        wrapper.setStyleSheet('background:#09090b')
+        wrap=QVBoxLayout(wrapper)
+        wrap.setContentsMargins(10,14,10,14)
+        wrap.addWidget(panel)
+        wrap.addStretch()
+        scroll=QScrollArea()
+        scroll.setFrameShape(QScrollArea.Shape.NoFrame)
+        scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setWidget(wrapper)
+        scroll.setStyleSheet('QScrollBar:vertical{background:#09090b;width:5px} QScrollBar::handle:vertical{background:#582538;border-radius:2px;min-height:20px} QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical{height:0}')
+        self.dock.setTitleBarWidget(QWidget());self.dock.setWidget(scroll);browser.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea,self.dock)
         self.dock.setFeatures(QDockWidget.DockWidgetFeature.NoDockWidgetFeatures);self.dock.setFloating(False);self.dock.setMinimumWidth(276);self.dock.setMaximumWidth(310);self.dock.hide()
         action=QAction('YORU · Regarder ensemble',browser);action.setShortcut('Ctrl+Shift+Y');action.triggered.connect(self.show);browser.addAction(action);self.action=action;browser.bar.addAction(action)
         QTimer.singleShot(1800,self.offer_reconnect)
@@ -124,6 +136,7 @@ class Yoru(QObject):
         if key!=self.trailer_key:
             self.trailer_key=key
             self.trailer_id=video_id
+            self.trailer_title=str(info.get('title',''))[:120]
             if self.trailer_popup:self.trailer_popup.reject()
             self.trailer_card.setVisible(bool(video_id))
         if (key and key not in self.trailer_offered and not self.trailer_popup
@@ -195,11 +208,21 @@ class Yoru(QObject):
     def play_trailer(self):
         if not self.trailer_id or self.trailer_popup:return
         popup,body=self.trailer_dialog()
-        close=QPushButton('Fermer la bande-annonce')
+        header=QHBoxLayout()
+        label=QLabel(self.trailer_title or 'Bande-annonce')
+        label.setTextFormat(Qt.TextFormat.PlainText)
+        label.setWordWrap(True)
+        label.setStyleSheet('font-size:20px;font-weight:750')
+        header.addWidget(label,1)
+        close=QPushButton('Fermer')
+        close.setAccessibleName('Fermer la bande-annonce')
         close.clicked.connect(popup.reject)
-        body.addWidget(close,alignment=Qt.AlignmentFlag.AlignRight)
+        header.addWidget(close)
+        body.addLayout(header)
         player=QWebEngineView(popup)
-        player.setFixedHeight(max(200,min((self.browser.width()-128)*9//16,455,self.browser.height()-150)))
+        video_height=max(200,min((body.parentWidget().width()-48)*9//16,self.browser.height()-150))
+        player.setFixedHeight(video_height)
+        popup.finished.connect(lambda: player.setUrl(QUrl('about:blank')))
         player.settings().setAttribute(QWebEngineSettings.WebAttribute.FullScreenSupportEnabled,True)
         player.settings().setAttribute(QWebEngineSettings.WebAttribute.PlaybackRequiresUserGesture,False)
         def fullscreen(request):
@@ -211,7 +234,7 @@ class Yoru(QObject):
                 player.showFullScreen()
             else:
                 player.setWindowFlag(Qt.WindowType.Window,False)
-                player.setFixedHeight(max(200,min(455,self.browser.height()-150)))
+                player.setFixedHeight(video_height)
                 body.addWidget(player)
                 player.showNormal()
         player.page().fullScreenRequested.connect(fullscreen)
