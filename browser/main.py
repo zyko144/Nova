@@ -890,7 +890,12 @@ class Browser(Features,QMainWindow):
         if not self.private and url.startswith(('https://','http://')) and not (self.search and url.startswith(self.search.base)):
             self.data['history']=([{'title':view.title(),'url':url}]+[entry for entry in self.data['history'] if entry.get('url')!=url])[:300];self.schedule_save()
         self.statusBar().showMessage('Prêt',2000)
-        if self.current() is view:self.sync()
+        if self.current() is view:
+            self.sync()
+            from motion import enabled, PAGE_ENTRY
+            if enabled(self):
+                if isinstance(view,MediaView):view.send('page-motion',PAGE_ENTRY)
+                elif isinstance(view,QWebEngineView):view.page().runJavaScript(PAGE_ENTRY)
     def permission(self,permission):
         if permission.permissionType().name=='ClipboardReadWrite':permission.deny();return
         answer=QMessageBox.question(self,'Autorisation du site',f'{permission.origin().toString()} demande : {permission.permissionType().name}.\nAutoriser ?',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)

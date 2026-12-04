@@ -55,7 +55,7 @@ try {
     Move-Item -LiteralPath $stageFull -Destination $installFull
     $newInstalled=$true
     Save-Result $true ('Nova '+$Version+' est installé. Vos données ont été conservées.')
-    Start-Process -FilePath (Join-Path $installFull 'Nova.exe') -WindowStyle Hidden
+    Start-Process -FilePath (Join-Path $installFull 'Nova.exe')
     # The previous installation is intentionally retained as a rollback backup.
 } catch {
     $message=$_.Exception.Message
@@ -63,6 +63,6 @@ try {
         Move-Item -LiteralPath $backupFull -Destination $installFull
     }
     Save-Result $false ('Installation interrompue : '+$message)
-    if (Test-Path -LiteralPath (Join-Path $installFull 'Nova.exe')) { Start-Process -FilePath (Join-Path $installFull 'Nova.exe') -WindowStyle Hidden }
+    if (Test-Path -LiteralPath (Join-Path $installFull 'Nova.exe')) { Start-Process -FilePath (Join-Path $installFull 'Nova.exe') }
     exit 1
 }

@@ -453,6 +453,7 @@ sealed class MediaWindow : Form
                     else if(cmd=="download-control")DownloadControl(value);
                     else if(cmd=="capture")_=CapturePage(value);
                     else if(cmd=="script" && value.Length<20000)_=web.ExecuteScriptAsync(value);
+                    else if(cmd=="page-motion" && value.Length<2000)_=web.ExecuteScriptAsync(value);
                     else if(cmd=="yoru-read" && value.Length<40000)_=ReadYoru(value);
                     else if(cmd=="yoru-apply" && value.Length<4000)_=ApplyYoru(value);
                     else if(cmd=="revoke")_=Revoke();

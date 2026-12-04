@@ -41,12 +41,11 @@ class UpdateToast(QFrame):
         else:QTimer.singleShot(8000,self.close)
         self.adjustSize();self.reposition(browser);self.show()
     def paintEvent(self,event):
-        painter=QPainter(self);painter.setRenderHint(QPainter.RenderHint.Antialiasing);painter.setPen(QColor('#414147'));painter.setBrush(QColor('#202020'));painter.drawRoundedRect(self.rect().adjusted(0,0,-1,-1),18,18)
+        painter=QPainter(self);painter.setRenderHint(QPainter.RenderHint.Antialiasing);painter.setPen(QColor('#414147'));painter.setBrush(QColor('#21152f' if not self.browser.private else '#202024'));painter.drawRoundedRect(self.rect().adjusted(1,0,-2,-4),17,17);painter.setPen(QColor('#ad77ec' if not self.browser.private else '#65656c'));painter.drawLine(18,1,self.width()-18,1)
     def showEvent(self,event):
         super().showEvent(event)
-        from notification_effects import enter,sound
+        from notification_effects import enter
         enter(self,self.browser)
-        if not self.silent:sound(self.browser)
     def closeEvent(self,event):
         if not self._closed_sent:self._closed_sent=True;self.closed.emit()
         super().closeEvent(event)
@@ -124,10 +123,13 @@ class Updater(QObject):
         if self.busy:return
         if not verified:
             self.verify_release_signature(asset);return
+        from update_overlay import UpdateOverlay
+        self.overlay=getattr(self,'overlay',None) or UpdateOverlay(self.browser)
+        self.overlay.progress(0,'Téléchargement sécurisé')
         self.busy=True;self.statusChanged.emit('Téléchargement de la mise à jour…')
         version=self.available['tag_name'].lstrip('v');path=self.directory/('Nova-'+version+'.zip.part')
         try:handle=path.open('wb')
-        except OSError:self.busy=False;self.statusChanged.emit('Impossible de créer le fichier de mise à jour.');return
+        except OSError:self.busy=False;self.overlay.hide();self.statusChanged.emit('Impossible de créer le fichier de mise à jour.');return
         digest=hashlib.sha256();received=0;last_progress=-1;write_failed=False
         request=QNetworkRequest(QUrl(asset['browser_download_url']));request.setAttribute(QNetworkRequest.Attribute.RedirectPolicyAttribute,QNetworkRequest.RedirectPolicy.NoLessSafeRedirectPolicy);request.setTransferTimeout(60000)
         reply=self.network.get(request)
@@ -138,14 +140,14 @@ class Updater(QObject):
             try:handle.write(data);digest.update(data)
             except OSError:write_failed=True;reply.abort();return
             progress=int(received*100/asset['size'])
-            if progress!=last_progress:last_progress=progress;self.statusChanged.emit(f'Téléchargement : {progress} %')
+            if progress!=last_progress:last_progress=progress;self.overlay.progress(progress,'Téléchargement sécurisé');self.statusChanged.emit(f'Téléchargement : {progress} %')
         def finished():
             read();handle.close();self.busy=False
             valid=not write_failed and reply.error()==QNetworkReply.NetworkError.NoError and received==asset['size'] and digest.hexdigest().lower()==asset['digest'].split(':')[1].lower()
             reply.deleteLater()
             if not valid:
-                path.unlink(missing_ok=True);self.statusChanged.emit('Téléchargement incomplet ou intégrité non vérifiée. Installation annulée.');return
-            final=path.with_suffix('');path.replace(final);self.archive=(final,digest.hexdigest(),version);self.statusChanged.emit('Mise à jour vérifiée, prête à installer.');self.install_prompt()
+                self.overlay.hide();path.unlink(missing_ok=True);self.statusChanged.emit('Téléchargement incomplet ou intégrité non vérifiée. Installation annulée.');return
+            final=path.with_suffix('');path.replace(final);self.archive=(final,digest.hexdigest(),version);self.statusChanged.emit('Mise à jour vérifiée, prête à installer.');self.overlay.progress(100,'Installation et redémarrage');QTimer.singleShot(400,self.install)
         reply.readyRead.connect(read);reply.finished.connect(finished)
     def verify_release_signature(self,asset):
         manifest=next((x for x in self.available.get('assets',[]) if x.get('name')=='NOVA-UPDATE.json'),None)
@@ -175,10 +177,24 @@ class Updater(QObject):
         archive,digest,version=self.archive
         helper=Path(__file__).parent/'update-install.ps1'
         if not helper.exists():self.statusChanged.emit('Assistant d’installation absent.');return
-        import os,shutil
+        import os
         # Copy helper out of the installation directory before that directory is moved.
-        script=self.directory/'install.ps1';shutil.copy2(helper,script)
+        script=self.directory/'install.ps1'
         try:
-            subprocess.Popen(['powershell.exe','-NoProfile','-ExecutionPolicy','Bypass','-File',str(script),'-Archive',str(archive),'-Sha256',digest,'-InstallPath',str(Path(sys.executable).parent),'-ParentPid',str(os.getpid()),'-Version',version,'-StatePath',str(self.directory)],creationflags=subprocess.CREATE_NO_WINDOW)
-        except OSError:self.statusChanged.emit('Impossible de démarrer l’installation.');return
-        self.browser.close()
+            script.write_bytes(helper.read_text(encoding='utf-8-sig').encode('utf-8-sig'))
+        except OSError:
+            self.install_failed('Impossible de préparer le script de mise à jour.')
+            return
+        try:
+            installer=subprocess.Popen(['powershell.exe','-NoProfile','-ExecutionPolicy','Bypass','-File',str(script),'-Archive',str(archive),'-Sha256',digest,'-InstallPath',str(Path(sys.executable).parent),'-ParentPid',str(os.getpid()),'-Version',version,'-StatePath',str(self.directory)],creationflags=subprocess.CREATE_NO_WINDOW)
+        except OSError:
+            self.install_failed('Impossible de démarrer l’installation.')
+            return
+        if not self.browser.close():
+            # The helper is waiting for Nova to exit, so cancellation is still safe.
+            installer.terminate()
+            self.install_failed('Mise à jour reportée. Vos onglets sont encore ouverts.')
+    def install_failed(self,message):
+        if getattr(self,'overlay',None):self.overlay.hide()
+        self.statusChanged.emit(message)
+        self.notify('Mise à jour Nova',message)

@@ -33,3 +33,18 @@ def close_tab(tabbar,index,browser):
         if getattr(tabbar,'_closing_ghost',None) is ghost:tabbar._closing_ghost=None
         ghost.deleteLater()
     animation.finished.connect(finished);ghost.show();ghost.raise_();animation.start()
+
+
+PAGE_ENTRY = r'''(() => {
+  if (!document.body || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const content = document.querySelector('main') || document.body;
+  content.animate([{opacity:.55},{opacity:1}], {duration:180,easing:'ease-out'});
+  if (document.documentElement.dataset.novaClickMotion) return;
+  document.documentElement.dataset.novaClickMotion = '1';
+  document.addEventListener('pointerdown', event => {
+    const target = event.target.closest?.('button, a[href], [role="button"]');
+    if (!target || !target.getBoundingClientRect().width) return;
+    target.animate([{filter:'brightness(.86)'},{filter:'brightness(1)'}],
+                   {duration:150,easing:'ease-out'});
+  }, {passive:true});
+})();'''

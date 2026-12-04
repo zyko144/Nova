@@ -263,13 +263,8 @@ class Features:
                 path=str(data.get('path',''));self.save_capture(QPixmap(path),path,'region',view)
             else:self.updater.notify('Capture enregistrée' if data.get('ok') else 'Capture impossible',str(data.get('path','')))
     def http_failure(self,view,url):
-        if not url.startswith('https://') or host_of(url) in self.http_exceptions:return
-        def retry():
-            if NovaMessage.question(self,'Connexion non chiffrée','La connexion HTTPS a échoué. Continuer en HTTP exposera les données échangées avec ce site.\n\nContinuer cette fois ?')==NovaMessage.StandardButton.Yes:
-                self.http_exceptions.add(host_of(url));
-                if isinstance(view,MediaView):view.send('allow-http',host_of(url))
-                view.setUrl(QUrl('http://'+url[len('https://'):]))
-        self.updater.notify('HTTPS indisponible',host_of(url)+' · Nova ne revient pas automatiquement en HTTP.',retry,action_text='Voir les options',symbol='shield')
+        # The existing page error is enough. Keep HTTPS enforcement unchanged.
+        return
     def popup_request(self,view,request):
         if self._private_locked:return
         now=time.monotonic()
