@@ -206,6 +206,7 @@ class Browser(Features,QMainWindow):
         for name, callback, shortcut,tip in [('back', self.go_back, 'Alt+Left','Précédent'), ('forward', self.go_forward, 'Alt+Right','Suivant'), ('reload', lambda:self.current().reload(), 'Ctrl+R','Actualiser'), ('home', self.home, 'Alt+Home','Accueil')]:
             action = bar.addAction(icon(name),tip); action.triggered.connect(lambda checked=False, cb=callback:cb()); action.setShortcut(shortcut)
         self.address = QLineEdit(); self.address.setPlaceholderText('Rechercher ou entrer une adresse…')
+        self._displayed_address = ''
         self.address.setFixedHeight(38)
         self.address.addAction(icon('search'),QLineEdit.ActionPosition.LeadingPosition)
         self.address.returnPressed.connect(self.submit_address)
@@ -596,6 +597,7 @@ class Browser(Features,QMainWindow):
     def navigate(self,url):
         self.address.clearFocus()
         if not self.permit_navigation(url,self.current()):return
+        self._displayed_address = self.address.text()
         url=QUrl(upgrade_http(url.toString(),self.http_exceptions))
         if url.scheme()=='nova':
             if url.host()=='search':self.navigate(QUrl(self.search_url(parse_qs(urlsplit(url.toString()).query).get('q',[''])[0])));return
@@ -871,8 +873,12 @@ class Browser(Features,QMainWindow):
         display='nova://search'+('?q='+quote_plus(query) if query else '') if own_search else '' if url.scheme()=='about' else url.toString()
         # On Windows a background load can briefly clear global focus while the
         # address field is still this window's selected input.
-        editing_address=self.address.hasFocus() or self.focusWidget() is self.address
-        if force or not editing_address:self.address.setText(display)
+        address_selected = self.address.hasFocus() or self.focusWidget() is self.address
+        editing_address = address_selected and self.address.text() != self._displayed_address
+        if force or not editing_address:
+            self._displayed_address = display
+            if self.address.text() != display:
+                self.address.setText(display)
         self.address.setToolTip('Nova Search · index indépendant sur cet appareil' if own_search else 'HTTPS : connexion chiffrée' if url.scheme()=='https' else 'Vérifiez le protocole et le domaine avant de saisir des données.')
         view=self.current()
         back=isinstance(view,InternalPage) or (view.can_back or view.previous_view is not None if isinstance(view,MediaView) else view.history().canGoBack() if isinstance(view,QWebEngineView) else False)
