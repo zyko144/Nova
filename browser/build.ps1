@@ -11,7 +11,7 @@ Copy-Item build/menu-icons/* -Destination MediaHost/bin-runtime/MenuIcons -Recur
 New-Item -ItemType Directory -Force MediaHost/bin-runtime/Extensions | Out-Null
 Copy-Item blocker/ubol -Destination MediaHost/bin-runtime/Extensions/ -Recurse -Force
 python version_resource.py
-python -m PyInstaller --version-file build/Nova-version.txt --clean --noconfirm --windowed --icon nova.ico --add-data "assets;assets" --add-data "update-install.ps1;." --add-data "autofill.js;." --add-data "protection.js;." --add-data "private-cleanup.ps1;." --add-data "integrate-windows.ps1;." --name Nova main.py
+python -m PyInstaller --version-file build/Nova-version.txt --clean --noconfirm --windowed --icon nova.ico --add-data "assets;assets" --add-data "update-install.ps1;." --add-data "autofill.js;." --add-data "protection.js;." --add-data "yoru_media.js;." --add-data "yoru_platforms.json;." --add-data "private-cleanup.ps1;." --add-data "integrate-windows.ps1;." --name Nova main.py
 if ($LASTEXITCODE -ne 0) { throw 'Compilation échouée' }
 # Qt 6.12 utilise les fonctions ICU du système Windows. Une autre icuuc.dll
 # collectée par PyInstaller peut masquer celle du système et bloquer QtCore.

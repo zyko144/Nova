@@ -12,6 +12,9 @@ class FormBridge(QObject):
         if len(raw)>20000:return
         try:message=json.loads(raw)
         except ValueError:return
+        if isinstance(message,dict) and message.get('type')=='yoru-native':
+            if hasattr(self.browser,'yoru'):self.browser.yoru.receive(self.view,message)
+            return
         if isinstance(message,dict) and message.get('type') in ('nova-dirty','nova-capture-state'):
             self.browser.protection_message(self.view,message);return
         if isinstance(message,dict) and message.get('type')=='nova-search-suggest' and self.view.url().scheme()=='about' and self.view is self.browser.current():

@@ -107,6 +107,7 @@ def build_main_menu(browser):
             for item in b.data[data_key][:40]:sub.entry(item['title'][:55] or item['url'],'page',lambda url=item['url']:b.new_tab(QUrl(url)))
             if not b.data[data_key]:sub.entry('Aucun élément','page',enabled=False)
     menu.section('Outils')
+    if hasattr(b,'yoru'):menu.entry('YORU · Regarder ensemble','video',b.yoru.show,'Ctrl+Maj+Y')
     page=menu.submenu('Outils de la page','page')
     for title,symbol,callback,shortcut in [('Traduire en français','translate',b.translate_french,''),('Capturer la page','capture',b.capture_page,'Ctrl+Maj+S'),('Bloc-notes','notes',b.notes,''),('Lecteur flottant','video',b.floating_player,''),('Couper / réactiver le son','sound',b.toggle_mute,'Ctrl+Maj+M')]:page.entry(title,symbol,callback,shortcut)
     display=menu.submenu('Affichage','display')

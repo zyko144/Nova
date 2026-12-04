@@ -6,7 +6,7 @@ from PySide6.QtGui import QPixmap,QIcon
 
 def media_url(url):
     host = url.host().lower()
-    return host in ('pinterest.com','www.pinterest.com','pinterest.fr','www.pinterest.fr','fr.pinterest.com','youtu.be','youtube.com','www.youtube.com','m.youtube.com','music.youtube.com','twitch.tv','www.twitch.tv','player.twitch.tv')
+    return host in ('neocine.xyz','www.neocine.xyz','pinterest.com','www.pinterest.com','pinterest.fr','www.pinterest.fr','fr.pinterest.com','youtu.be','youtube.com','www.youtube.com','m.youtube.com','music.youtube.com','twitch.tv','www.twitch.tv','player.twitch.tv')
 
 def helper_path():
     base = Path(sys.executable).parent if getattr(sys, 'frozen', False) else Path(__file__).parent
@@ -30,6 +30,7 @@ class MediaView(QWidget):
     historyChanged = Signal()
     securityEvent = Signal(object)
     mediaPaused = Signal(int)
+    yoruSample = Signal(object)
     def __init__(self,url,profile,parent=None):
         super().__init__(parent)
         self._url=QUrl(url); self._title='Vidéo'; self.buffer=b''; self.ready=False
@@ -68,6 +69,7 @@ class MediaView(QWidget):
             try: event=json.loads(line)
             except (ValueError,UnicodeError): continue
             kind=event.get('type'); value=event.get('value')
+            if kind=='yoru-sample':self.yoruSample.emit(value);continue
             if kind=='thumbnail':
                 try:
                     picture=QPixmap();picture.loadFromData(base64.b64decode(value));self._preview=picture

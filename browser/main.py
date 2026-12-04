@@ -1,4 +1,5 @@
 import sys, json, uuid, os
+os.environ['QTWEBENGINE_CHROMIUM_FLAGS']=(os.environ.get('QTWEBENGINE_CHROMIUM_FLAGS','')+' --disable-background-media-suspend').strip()
 from pathlib import Path
 from urllib.parse import quote_plus,urlsplit,parse_qs
 from PySide6.QtCore import QUrl, QStandardPaths, Qt, QTimer, QSize, QByteArray, QPoint,QLockFile,Signal
@@ -209,6 +210,8 @@ class Browser(Features,QMainWindow):
         self.address.addAction(icon('search'),QLineEdit.ActionPosition.LeadingPosition)
         self.address.returnPressed.connect(self.submit_address)
         bar.addWidget(self.address)
+        from yoru import Yoru
+        self.yoru=Yoru(self);self.yoru.action.setIcon(icon('video'))
         for name,callback,tip in [('star',self.bookmark,'Ajouter aux favoris'),('download',self.downloads_menu,'Téléchargements'),('extensions',self.extensions_info,'Extensions'),('profile',self.open_account,'Compte Google'),('settings',self.open_settings,'Paramètres'),('menu',self.menu,'Menu Nova')]:
             action=bar.addAction(icon(name),tip);action.triggered.connect(callback)
             if name=='profile':self.profile_action=action
@@ -346,6 +349,7 @@ class Browser(Features,QMainWindow):
         try:register_browser()
         except (OSError,ValueError) as error:QMessageBox.information(self,'Navigateur par défaut',str(error))
     def pause_view(self,view):
+        if getattr(view,'_yoru_active',False):return
         if getattr(view,"_floating",False):return
         if getattr(view,'_nova_suspended',False) or getattr(view,'_closing',False):return
         if isinstance(view,MediaView):view._nova_suspended=True;view.send('suspend')
@@ -926,6 +930,7 @@ class Browser(Features,QMainWindow):
         if not self._closing_window:
             if any(not self.confirm_close(self.tabs.widget(i)) for i in range(self.tabs.count())):event.ignore();return
             self._closing_window=True
+        if hasattr(self,'yoru'):self.yoru.disconnect()
         if getattr(self,"floating",None):self.floating.close()
         if hasattr(self,'extension_panel'):self.extension_panel.hide();self.extension_panel.stop_service()
         self.download_panel.stop_retained()
@@ -952,7 +957,8 @@ class Browser(Features,QMainWindow):
 
 
 if __name__=='__main__':
-    app=QApplication(sys.argv); app.setApplicationName('NovaBrowserSmoke-'+uuid.uuid4().hex if '--smoke-test' in sys.argv else 'NovaBrowser'); app.setOrganizationName('NovaBrowser')
+    yoru_preview='--yoru-preview' in sys.argv or (getattr(sys,'frozen',False) and Path(sys.executable).stem=='NovaYoru')
+    app=QApplication(sys.argv); app.setApplicationName('NovaBrowserSmoke-'+uuid.uuid4().hex if '--smoke-test' in sys.argv else 'NovaYoruPreview' if yoru_preview else 'NovaBrowser'); app.setOrganizationName('NovaBrowser')
     external_url=next((value for value in sys.argv[1:] if QUrl(value).scheme() in ('http','https') and QUrl(value).host()),'')
     local_server=None
     if '--smoke-test' not in sys.argv:
@@ -989,7 +995,7 @@ if __name__=='__main__':
     if '--smoke-test' in sys.argv:window.show()
     elif window.data['preferences'].get('start_fullscreen',True):window.showFullScreen()
     else:window.show()
-    if getattr(sys,'frozen',False) and '--smoke-test' not in sys.argv:
+    if getattr(sys,'frozen',False) and '--smoke-test' not in sys.argv and not yoru_preview:
         def integrate_after_start():
             from startup import set_startup,integrate
             from default_browser import register_browser
@@ -1002,6 +1008,7 @@ if __name__=='__main__':
             except (OSError,ValueError):pass
         QTimer.singleShot(1200,window,integrate_after_start)
     if external_url:QTimer.singleShot(0,lambda:window.new_tab(QUrl(external_url)))
+    if yoru_preview:QTimer.singleShot(0,window.yoru.show)
     if '--smoke-test' in sys.argv:
         def check():
             def checked(title):

@@ -10,6 +10,19 @@ static class Program
     [STAThread]
     static void Main(string[] args)
     {
+        if(args.Contains("--popup-policy-test")){
+            bool ok=MediaWindow.NeocineTab("https://neocine.xyz/player/tv/22/1/1","https://hai8g.com/4/12311032",true)
+                && !MediaWindow.NeocineTab("https://neocine.xyz/","javascript:alert(1)",true)
+                && !MediaWindow.NeocineTab("https://neocine.xyz/","https://hai8g.com/",false)
+                && !MediaWindow.NeocineTab("https://example.com/","https://hai8g.com/",true)
+                && !MediaWindow.NeocineTab("https://neocine.xyz/","https://neocine.xyz/account",true);
+            ok=ok && MediaWindow.AllowPopup("https://neocine.xyz/player/movie/1120","https://example.test/ad",false,0)
+                && MediaWindow.AllowPopup("https://neocine.xyz/","",false,0)
+                && !MediaWindow.AllowPopup("https://example.test/","https://example.test/ad",false,0)
+                && !MediaWindow.AllowPopup("https://neocine.xyz/","javascript:alert(1)",true,0)
+                && !MediaWindow.AllowPopup("https://neocine.xyz/","https://example.test/ad",true,4);
+            Console.WriteLine(ok?"PASS: Neocine asynchronous/blank popups accepted; unsafe URLs, unrelated automatic popups and floods blocked":"FAIL");Environment.ExitCode=ok?0:1;return;
+        }
         ApplicationConfiguration.Initialize();
         if(args.Length>=2 && args[0]=="--hello"){
             using var form=new Form{Opacity=0,ShowInTaskbar=false,WindowState=FormWindowState.Normal};
@@ -48,6 +61,7 @@ sealed class MediaWindow : Form
     readonly bool probe;
     readonly bool noAdblock;
     readonly bool selfTest;
+    readonly bool popupTest;
     readonly bool privateMode;
     readonly bool skipBuiltin;
     readonly string testImageUrl;
@@ -59,7 +73,7 @@ sealed class MediaWindow : Form
     readonly Dictionary<string,(CoreWebView2ContextMenuRequestedEventArgs Args,CoreWebView2Deferral Deferral)> contexts=new();
     readonly HashSet<string> trustedHosts=new(),httpHosts=new();
     readonly List<(CoreWebView2PermissionKind Kind,string Origin)> grantedPermissions=new();
-    DateTime lastPopup=DateTime.MinValue;
+    int pendingPopups;
     CoreWebView2Environment? environment;
     string blockerId = "";
     CoreWebView2BrowserExtension? blocker;
@@ -73,17 +87,58 @@ sealed class MediaWindow : Form
     readonly List<Form> loginPopups=new();
     readonly Dictionary<string,Image> menuIcons=new();
     readonly List<CoreWebView2Frame> frames = new();
+    CoreWebView2Frame? yoruFrame;
+    bool yoruReading;
+    async Task ReadYoru(string script)
+    {
+        if(yoruReading)return;yoruReading=true;
+        try {
+            string? best=null;double area=-1;CoreWebView2Frame? selected=null;
+            async Task Consider(CoreWebView2Frame? frame) {
+                try {
+                    string hook="window.__novaYoruOnAction=action=>{try{chrome.webview.postMessage({type:'yoru-action',action})}catch{}};";
+                    string result=frame==null?await web.ExecuteScriptAsync(hook+script):await frame.ExecuteScriptAsync(hook+script);
+                    string? value=JsonSerializer.Deserialize<string>(result);if(value==null)return;
+                    using var document=JsonDocument.Parse(value);
+                    double candidate=document.RootElement.GetProperty("area").GetDouble();
+                    if(candidate>area){area=candidate;best=value;selected=frame;}
+                }catch{}
+            }
+            await Consider(null);foreach(var frame in frames.ToArray())await Consider(frame);
+            yoruFrame=selected;Send(new {type="yoru-sample",value=best});
+        }finally{yoruReading=false;}
+    }
+    async Task ApplyYoru(string script)
+    {
+        try {if(yoruFrame==null)await web.ExecuteScriptAsync(script);else await yoruFrame.ExecuteScriptAsync(script);}catch{}
+    }
     const string PauseScript="(()=>{const playing=[...document.querySelectorAll('video,audio')].filter(e=>!e.paused&&!e.ended);window.__novaPausedMedia=[...new Set([...(window.__novaPausedMedia||[]).filter(e=>e.isConnected),...playing])];playing.forEach(e=>e.pause());return playing.length;})()";
     const string ResumeScript="(()=>{const media=window.__novaPausedMedia||[];window.__novaPausedMedia=[];media.filter(e=>e.isConnected).forEach(e=>{try{e.play()?.catch(()=>{});}catch{}});})()";
     void TrackFrame(CoreWebView2Frame frame)
     {
         frames.Add(frame);frame.Destroyed+=(_,_)=>frames.Remove(frame);
         frame.FrameCreated+=(_,e)=>TrackFrame(e.Frame);
+        frame.WebMessageReceived+=(_,e)=>ForwardYoruAction(e.WebMessageAsJson,frame);
+    }
+    bool ForwardYoruAction(string raw,CoreWebView2Frame? frame)
+    {
+        try {
+            if(raw.Length>4000)return false;
+            using var message=JsonDocument.Parse(raw);var root=message.RootElement;
+            if(!root.TryGetProperty("type",out var type)||type.GetString()!="yoru-action")return false;
+            // Only the frame selected by ReadYoru may control the linked film.
+            if(!ReferenceEquals(frame,yoruFrame))return true;
+            var action=root.GetProperty("action");
+            int seq=action.GetProperty("seq").GetInt32();double position=action.GetProperty("position").GetDouble();
+            bool playing=action.GetProperty("playing").GetBoolean();
+            if(seq<1||!double.IsFinite(position)||position<0||position>10000)return true;
+            Send(new {type="yoru-sample",value=new {eventOnly=true,action=new {seq,position,playing}}});return true;
+        }catch{return false;}
     }
     public MediaWindow(string[] args)
     {
         parent = new IntPtr(long.Parse(args[0])); profile = args[1]; initialUrl = args[2];
-        probe = args.Contains("--probe");selfTest=args.Contains("--self-test");
+        probe = args.Contains("--probe");selfTest=args.Contains("--self-test");popupTest=args.Contains("--popup-integration-test");
         noAdblock = args.Contains("--no-adblock");privateMode=args.Contains("--private");skipBuiltin=args.Contains("--skip-builtin");
         blockingEnabled=!noAdblock&&!skipBuiltin;
         testImageUrl=args.FirstOrDefault(arg=>arg.StartsWith("--test-image="))?[13..]??"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=";
@@ -91,7 +146,7 @@ sealed class MediaWindow : Form
         FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = parent == IntPtr.Zero;
         BackColor = Color.FromArgb(5, 4, 12); Controls.Add(web);
         Width = 1200; Height = 760;
-        if(selfTest){Opacity=0;ShowInTaskbar=false;}
+        if(selfTest||popupTest){Opacity=0;ShowInTaskbar=false;}
         Shown += async (_, _) => await Initialize();
         if (parent != IntPtr.Zero)
         {
@@ -156,17 +211,24 @@ sealed class MediaWindow : Form
     async Task ResumeMedia(bool focus)
     {
         suspendRequested=false;bool wasLocked=contentLocked;contentLocked=false;web.Visible=true;
-        if(wasLocked)foreach(var popup in loginPopups.ToArray()){if(!popup.IsDisposed)popup.Show(this);}
+        if(wasLocked)foreach(var popup in loginPopups.ToArray()){if(!popup.IsDisposed)popup.Show();}
         sizeTimer.Interval=100;
         try {web.CoreWebView2.Resume();if(focus)web.Focus();await web.CoreWebView2.ExecuteScriptAsync(ResumeScript);foreach(var frame in frames.ToArray()){try{await frame.ExecuteScriptAsync(ResumeScript);}catch { }}}catch { }
     }
     void Send(object value) { try { output.WriteLine(JsonSerializer.Serialize(value)); } catch { } }
     static bool SafeUrl(string url) => Uri.TryCreate(url, UriKind.Absolute, out var uri) && (uri.Scheme == "https" || uri.Scheme == "http");
+    internal static bool NeocineTab(string source,string target,bool initiated)
+    {
+        return initiated && Uri.TryCreate(source,UriKind.Absolute,out var page) && page.Scheme=="https"
+            && (page.Host=="neocine.xyz"||page.Host=="www.neocine.xyz")
+            && Uri.TryCreate(target,UriKind.Absolute,out var link) && link.Scheme=="https"
+            && link.Host!=page.Host && string.IsNullOrEmpty(link.UserInfo);
+    }
     async Task Initialize()
     {
         try
         {
-            var options = new CoreWebView2EnvironmentOptions { AreBrowserExtensionsEnabled = true };
+            var options = new CoreWebView2EnvironmentOptions { AreBrowserExtensionsEnabled = true, AdditionalBrowserArguments="--disable-background-media-suspend --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows" };
             environment = await CoreWebView2Environment.CreateAsync(null, profile, options);
             var controller=environment.CreateCoreWebView2ControllerOptions();controller.IsInPrivateModeEnabled=privateMode;
             await web.EnsureCoreWebView2Async(environment,controller);
@@ -177,10 +239,7 @@ sealed class MediaWindow : Form
             };
             web.CoreWebView2.IsDocumentPlayingAudioChanged+=(_,_)=>Send(new {type="audible",value=web.CoreWebView2.IsDocumentPlayingAudio});
             web.CoreWebView2.FrameCreated+=(_,e)=>TrackFrame(e.Frame);
-            web.CoreWebView2.NewWindowRequested += (_, e) => { e.Handled = true;
-                if(e.IsUserInitiated && DateTime.UtcNow-lastPopup>TimeSpan.FromSeconds(2) && (SafeUrl(e.Uri)||e.Uri=="about:blank")){lastPopup=DateTime.UtcNow;var deferral=e.GetDeferral();_=OpenPopup(e,deferral);}
-                else Send(new {type="security",message="Ouverture de fenêtre automatique ou répétée bloquée"});
-            };
+            web.CoreWebView2.NewWindowRequested += (_, e) => HandlePopup(web.CoreWebView2,e);
             try
             {
                 string extensionPath = Path.Combine(AppContext.BaseDirectory,"Extensions","ubol");
@@ -241,6 +300,7 @@ sealed class MediaWindow : Form
             web.CoreWebView2.WebMessageReceived += (_,e)=>{
                 try {
                     if(e.WebMessageAsJson.Length>20000)return;
+                    if(ForwardYoruAction(e.WebMessageAsJson,null))return;
                     var page=new Uri(web.CoreWebView2.Source);var sender=new Uri(e.Source);
                     if(page.Scheme!="https"||sender.GetLeftPart(UriPartial.Authority)!=page.GetLeftPart(UriPartial.Authority))return;
                     using var document=JsonDocument.Parse(e.WebMessageAsJson);var root=document.RootElement;
@@ -325,6 +385,7 @@ sealed class MediaWindow : Form
             };
             web.CoreWebView2.ServerCertificateErrorDetected += (_, e) => e.Action = CoreWebView2ServerCertificateErrorAction.Cancel;
             web.CoreWebView2.ContainsFullScreenElementChanged += (_, _) => Send(new { type = "fullscreen", value = web.CoreWebView2.ContainsFullScreenElement });
+            if(popupTest){await PopupSelfTest();return;}
             if (SafeUrl(initialUrl)) web.CoreWebView2.Navigate(initialUrl);
             Send(new { type = "ready", value = environment.BrowserVersionString });
             if(selfTest){await SelfTest();return;}
@@ -335,7 +396,7 @@ sealed class MediaWindow : Form
         {
             Send(new { type = "error", value = e.Message });
             Controls.Clear(); Controls.Add(new Label { Dock = DockStyle.Fill, ForeColor = Color.White, Text = "Le moteur vidéo ne peut pas démarrer. Installez Microsoft Edge WebView2 Runtime.\n" + e.Message });
-            if (selfTest){Environment.ExitCode=2;Close();}
+            if (selfTest||popupTest){Environment.ExitCode=2;Close();}
             else if (probe) Close();
         }
     }
@@ -383,6 +444,8 @@ sealed class MediaWindow : Form
                     else if(cmd=="download-control")DownloadControl(value);
                     else if(cmd=="capture")_=CapturePage(value);
                     else if(cmd=="script" && value.Length<20000)_=web.ExecuteScriptAsync(value);
+                    else if(cmd=="yoru-read" && value.Length<40000)_=ReadYoru(value);
+                    else if(cmd=="yoru-apply" && value.Length<4000)_=ApplyYoru(value);
                     else if(cmd=="revoke")_=Revoke();
                     else if(cmd=="emergency"){_=Revoke();_=web.ExecuteScriptAsync("window.__novaEmergency?.()");web.CoreWebView2.IsMuted=true;web.CoreWebView2.Stop();web.CoreWebView2.Navigate("about:blank");}
                     else if(cmd=="clear-site")_=ClearSite();
@@ -392,6 +455,21 @@ sealed class MediaWindow : Form
             catch { }
         }
         if (!IsDisposed) try { BeginInvoke((Action)Close); } catch { }
+    }
+    async Task PopupSelfTest()
+    {
+        try{
+            string fixture=Path.Combine(profile,"popup-fixture");Directory.CreateDirectory(fixture);
+            await File.WriteAllTextAsync(Path.Combine(fixture,"index.html"),"<html><body>popup-test<script>window.done=false;window.onerror=(e)=>window.problem=e;addEventListener('message',e=>{if(e.origin===location.origin&&e.data==='popup-ready')window.done=true});setTimeout(()=>{const p=window.open('about:blank');if(p)p.location='/child.html'},300);</script></body></html>");
+            await File.WriteAllTextAsync(Path.Combine(fixture,"child.html"),"<html><body>child<script>window.opener?.postMessage('popup-ready',location.origin)</script></body></html>");
+            web.CoreWebView2.SetVirtualHostNameToFolderMapping("neocine.xyz",fixture,CoreWebView2HostResourceAccessKind.DenyCors);
+            web.CoreWebView2.Navigate("https://neocine.xyz/index.html");
+            bool done=false;for(int i=0;i<100;i++){await Task.Delay(100);if(await web.ExecuteScriptAsync("window.done===true")=="true"){done=true;break;}}
+            if(!done)throw new InvalidOperationException("Asynchronous blank popup did not navigate or retain its opener: "+await web.ExecuteScriptAsync("JSON.stringify({problem:window.problem,done:window.done})"));
+            if(loginPopups.Count!=1)throw new InvalidOperationException("Popup count incorrect");
+            Send(new {type="popup-test",ok=true,privateMode});
+        }catch(Exception error){Send(new {type="popup-test",ok=false,error=error.Message,privateMode});Environment.ExitCode=2;}
+        foreach(var popup in loginPopups.ToArray())popup.Close();Close();
     }
     async Task SelfTest()
     {
@@ -452,25 +530,53 @@ sealed class MediaWindow : Form
     {
         try{using var stream=new MemoryStream();await web.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,stream);stream.Position=0;using var image=Image.FromStream(stream);using var thumb=new Bitmap(280,160);using(var graphics=Graphics.FromImage(thumb)){graphics.Clear(Color.FromArgb(12,12,12));graphics.DrawImage(image,new Rectangle(0,0,280,160));}using var output=new MemoryStream();thumb.Save(output,System.Drawing.Imaging.ImageFormat.Png);if(output.Length<256000)Send(new {type="thumbnail",value=Convert.ToBase64String(output.ToArray())});}catch{}
     }
-    async Task OpenPopup(CoreWebView2NewWindowRequestedEventArgs request,CoreWebView2Deferral deferral)
+    internal static bool AllowPopup(string source,string target,bool initiated,int count)
+    {
+        bool neocine=Uri.TryCreate(source,UriKind.Absolute,out var uri)&&uri.Scheme=="https"&&(uri.Host=="neocine.xyz"||uri.Host=="www.neocine.xyz");
+        return count<4 && (initiated||neocine) && (string.IsNullOrWhiteSpace(target)||target=="about:blank"||SafeUrl(target));
+    }
+    void PopupDiagnostic(string stage,CoreWebView2 opener,CoreWebView2NewWindowRequestedEventArgs request,string detail="")
+    {
+        try{string Host(string url)=>Uri.TryCreate(url,UriKind.Absolute,out var uri)?uri.Host:"blank";
+            File.AppendAllText(Path.Combine(profile,"nova-popup-diagnostics.log"),JsonSerializer.Serialize(new {time=DateTime.UtcNow,stage,initiated=request.IsUserInitiated,source=Host(opener.Source),target=Host(request.Uri),privateMode,detail})+Environment.NewLine);
+        }catch{}
+    }
+    void HandlePopup(CoreWebView2 opener,CoreWebView2NewWindowRequestedEventArgs request)
+    {
+        request.Handled=true;
+        PopupDiagnostic("requested",opener,request);
+        if(!AllowPopup(opener.Source,request.Uri,request.IsUserInitiated,loginPopups.Count+pendingPopups)){
+            PopupDiagnostic("blocked",opener,request);
+            Send(new {type="security",message="Ouverture automatique ou adresse non prise en charge bloquée"});return;
+        }
+        if(loginPopups.Count+pendingPopups>=4){Send(new {type="security",message="Ferme une fenêtre ouverte avant de réessayer"});return;}
+        pendingPopups++;
+        var deferral=request.GetDeferral();
+        _=OpenPopup(opener,request,deferral);
+    }
+    async Task OpenPopup(CoreWebView2 opener,CoreWebView2NewWindowRequestedEventArgs request,CoreWebView2Deferral deferral)
     {
         Form? popup=null;
         try{
-            popup=new Form{Text="Connexion · Nova",Width=620,Height=760,BackColor=Color.FromArgb(15,15,15),StartPosition=FormStartPosition.CenterParent};
+            popup=new Form{Text=NeocineTab(opener.Source,request.Uri,request.IsUserInitiated)?"Neociné · Nova":"Connexion · Nova",Width=620,Height=760,BackColor=Color.FromArgb(15,15,15),StartPosition=FormStartPosition.CenterParent};
             var address=new TextBox{Dock=DockStyle.Top,ReadOnly=true,BorderStyle=BorderStyle.None,BackColor=Color.FromArgb(28,28,28),ForeColor=Color.White,Text=request.Uri};
             var child=new WebView2{Dock=DockStyle.Fill,DefaultBackgroundColor=Color.FromArgb(15,15,15)};popup.Controls.Add(child);popup.Controls.Add(address);
-            var controller=environment!.CreateCoreWebView2ControllerOptions();controller.IsInPrivateModeEnabled=privateMode;
+            popup.ShowInTaskbar=!popupTest;popup.StartPosition=FormStartPosition.CenterScreen;if(popupTest)popup.Opacity=0;
+            if(!contentLocked)popup.Show();
+            var controller=environment!.CreateCoreWebView2ControllerOptions();controller.IsInPrivateModeEnabled=opener.Profile.IsInPrivateModeEnabled;controller.ProfileName=opener.Profile.ProfileName;
             await child.EnsureCoreWebView2Async(environment,controller);
+            if(popupTest)child.CoreWebView2.SetVirtualHostNameToFolderMapping("neocine.xyz",Path.Combine(profile,"popup-fixture"),CoreWebView2HostResourceAccessKind.DenyCors);
             child.CoreWebView2.Settings.AreHostObjectsAllowed=false;child.CoreWebView2.Profile.IsPasswordAutosaveEnabled=false;child.CoreWebView2.Profile.IsGeneralAutofillEnabled=false;
             child.CoreWebView2.SourceChanged+=(_,_)=>address.Text=child.Source?.ToString()??"";
-            child.CoreWebView2.NavigationStarting+=(_,e)=>{if(!SafeUrl(e.Uri)&&e.Uri!="about:blank")e.Cancel=true;};
+            child.CoreWebView2.NavigationStarting+=(_,e)=>{PopupDiagnostic("navigation",opener,request,Uri.TryCreate(e.Uri,UriKind.Absolute,out var destination)?destination.GetLeftPart(UriPartial.Authority):"blank");if(!SafeUrl(e.Uri)&&e.Uri!="about:blank")e.Cancel=true;};
+            child.CoreWebView2.NavigationCompleted+=(_,e)=>{PopupDiagnostic("loaded",opener,request,e.IsSuccess+":"+e.WebErrorStatus);};
             child.CoreWebView2.ServerCertificateErrorDetected+=(_,e)=>e.Action=CoreWebView2ServerCertificateErrorAction.Cancel;
             child.CoreWebView2.PermissionRequested+=(_,e)=>{e.State=CoreWebView2PermissionState.Deny;e.SavesInProfile=false;};
-            child.CoreWebView2.NewWindowRequested+=(_,e)=>e.Handled=true;
+            child.CoreWebView2.NewWindowRequested+=(_,e)=>HandlePopup(child.CoreWebView2,e);
             child.CoreWebView2.WindowCloseRequested+=(_,_)=>popup.Close();
-            request.NewWindow=child.CoreWebView2;loginPopups.Add(popup);popup.FormClosed+=(_,_)=>{loginPopups.Remove(popup);child.Dispose();};popup.Owner=this;if(!contentLocked)popup.Show(this);
-        }catch{popup?.Dispose();Send(new {type="security",message="La fenêtre de connexion n’a pas pu s’ouvrir"});}
-        finally{deferral.Complete();}
+            request.NewWindow=child.CoreWebView2;PopupDiagnostic("created",opener,request);loginPopups.Add(popup);popup.FormClosed+=(_,_)=>{loginPopups.Remove(popup);child.Dispose();};if(!contentLocked){popup.Show();popup.Activate();}
+        }catch(Exception error){PopupDiagnostic("failed",opener,request,error.Message);popup?.Dispose();Send(new {type="security",message="Fenêtre impossible à ouvrir : "+error.Message});}
+        finally{pendingPopups--;deferral.Complete();}
     }
     static string RiskReason(Uri uri)
     {
