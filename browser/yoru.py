@@ -4,7 +4,7 @@ from pathlib import Path
 from urllib.parse import urlsplit,parse_qs
 from PySide6.QtCore import QObject,QTimer,QUrl,Qt
 from PySide6.QtGui import QAction,QColor,QFont,QPainter,QPainterPath,QLinearGradient
-from PySide6.QtWidgets import QDockWidget,QWidget,QVBoxLayout,QApplication,QLabel,QLineEdit,QPushButton,QHBoxLayout,QGraphicsDropShadowEffect
+from PySide6.QtWidgets import QDockWidget,QDialog,QWidget,QVBoxLayout,QApplication,QLabel,QLineEdit,QPushButton,QHBoxLayout,QGraphicsDropShadowEffect
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWebEngineCore import QWebEnginePage,QWebEngineSettings
 from media_view import MediaView
@@ -60,6 +60,12 @@ class SweepButton(QPushButton):
         painter=QPainter(self);painter.setRenderHint(QPainter.RenderHint.Antialiasing);path=QPainterPath();path.addRoundedRect(self.rect().adjusted(1,1,-1,-1),13,13);painter.setClipPath(path);painter.fillRect(self.rect(),QColor('#08080b'))
         phase=(1-math.cos(time.monotonic()*math.pi/3))/2;x=-self.width()+phase*self.width()*3;gradient=QLinearGradient(x,0,x+self.width(),self.height());gradient.setColorAt(0,QColor(255,35,70,0));gradient.setColorAt(.5,QColor(255,35,70,int(65*math.sin(math.pi*phase)**2)));gradient.setColorAt(1,QColor(255,35,70,0));painter.fillRect(self.rect(),gradient);painter.setClipping(False);painter.setPen(QColor('#ff667f' if self.property('attention') else '#67303f'));painter.drawPath(path);painter.setPen(QColor('#fff5f8'));font=self.font();font.setBold(True);painter.setFont(font);painter.drawText(self.rect(),Qt.AlignmentFlag.AlignCenter,self.text());painter.end()
 
+class TrailerDialog(QDialog):
+    def paintEvent(self,event):
+        painter=QPainter(self)
+        painter.fillRect(self.rect(),QColor(8,4,8,212))
+
+
 class Yoru(QObject):
     def __init__(self,browser):
         super().__init__(browser);self.browser=browser;self.room_view=None;self.video_view=None;self.frame=None;self.state=None;self.host=False;self.last_sample=None;self.last_state=0;self.read_busy=False;self.last_chat='';self.binding=False;self.generation=0
@@ -89,7 +95,9 @@ class Yoru(QObject):
         self.trailer_layout.addWidget(self.trailer_button)
         self.trailer_card.hide()
         layout.addWidget(self.trailer_card)
-        self.trailer_player=None
+        self.trailer_popup=None
+        self.trailer_offered=set()
+        self.trailer_key=None
         self.trailer_id=''
         self.trailer_timer=QTimer(self)
         self.trailer_timer.timeout.connect(self.refresh_trailer)
@@ -112,36 +120,104 @@ class Yoru(QObject):
         video_id=info.get('id','') if isinstance(view,MediaView) and info.get('url')==view.url().toString() else ''
         if not isinstance(video_id,str) or not re.fullmatch(r'[A-Za-z0-9_-]{11}',video_id):
             video_id=''
-        if video_id!=self.trailer_id:
+        key=(id(view),info.get('url'),video_id) if video_id else None
+        if key!=self.trailer_key:
+            self.trailer_key=key
             self.trailer_id=video_id
-            if self.trailer_player:
-                self.trailer_player.hide()
-                self.trailer_player.deleteLater()
-                self.trailer_player=None
-            self.trailer_button.show()
+            if self.trailer_popup:self.trailer_popup.reject()
             self.trailer_card.setVisible(bool(video_id))
+        if (key and key not in self.trailer_offered and not self.trailer_popup
+                and self.browser.isActiveWindow() and not self.browser.address.hasFocus()
+                and not QApplication.activeModalWidget()):
+            if len(self.trailer_offered)>=200:self.trailer_offered.clear()
+            self.trailer_offered.add(key)
+            self.offer_trailer(info.get('title',''))
+
+    def trailer_dialog(self):
+        popup=TrailerDialog(self.browser,Qt.WindowType.FramelessWindowHint|Qt.WindowType.Dialog)
+        popup.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        popup.setWindowModality(Qt.WindowModality.WindowModal)
+        popup.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        popup.setGeometry(self.browser.frameGeometry())
+        shade=QVBoxLayout(popup)
+        shade.setContentsMargins(22,22,22,22)
+        shade.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        card=GlassPanel()
+        card.setObjectName('trailerDialogCard')
+        card.setStyleSheet("""
+            QWidget#trailerDialogCard{border:1px solid #9a263d;border-radius:20px}
+            QLabel{color:#fff;background:transparent}
+            QPushButton{color:white;background:#211117;border:1px solid #753047;
+                        border-radius:10px;padding:12px 20px;font-weight:650}
+            QPushButton#watchTrailer{background:#d5193a;border-color:#ff4562}
+            QPushButton:hover{border-color:#ff607b}
+        """)
+        card.setFixedWidth(min(860,max(320,self.browser.width()-80)))
+        body=QVBoxLayout(card)
+        body.setContentsMargins(24,22,24,24)
+        shade.addWidget(card)
+        self.trailer_popup=popup
+        def finished():
+            if self.trailer_popup is popup:self.trailer_popup=None
+        popup.finished.connect(finished)
+        return popup,body
+
+    def offer_trailer(self,title):
+        popup,body=self.trailer_dialog()
+        heading=QLabel('Voir la bande-annonce ?')
+        heading.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        heading.setStyleSheet('font-size:32px;font-weight:800')
+        body.addWidget(heading)
+        if title:
+            caption=QLabel(str(title)[:120])
+            caption.setTextFormat(Qt.TextFormat.PlainText)
+            caption.setWordWrap(True)
+            caption.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            caption.setStyleSheet('color:#dfb8c2;font-size:16px')
+            body.addWidget(caption)
+        buttons=QHBoxLayout()
+        later=QPushButton('Plus tard')
+        later.clicked.connect(popup.reject)
+        accept=QPushButton('Oui, voir')
+        accept.setObjectName('watchTrailer')
+        accept.setDefault(True)
+        def watch():
+            popup.accept()
+            self.play_trailer()
+        accept.clicked.connect(watch)
+        buttons.addStretch()
+        buttons.addWidget(later)
+        buttons.addWidget(accept)
+        buttons.addStretch()
+        body.addLayout(buttons)
+        popup.open()
+
     def play_trailer(self):
-        if not self.trailer_id or self.trailer_player:return
-        player=QWebEngineView(self.trailer_card)
-        player.setMinimumHeight(200)
+        if not self.trailer_id or self.trailer_popup:return
+        popup,body=self.trailer_dialog()
+        close=QPushButton('Fermer la bande-annonce')
+        close.clicked.connect(popup.reject)
+        body.addWidget(close,alignment=Qt.AlignmentFlag.AlignRight)
+        player=QWebEngineView(popup)
+        player.setFixedHeight(max(200,min((self.browser.width()-128)*9//16,455,self.browser.height()-150)))
         player.settings().setAttribute(QWebEngineSettings.WebAttribute.FullScreenSupportEnabled,True)
         player.settings().setAttribute(QWebEngineSettings.WebAttribute.PlaybackRequiresUserGesture,False)
-        self.trailer_player=player
         def fullscreen(request):
             request.accept()
             if request.toggleOn():
-                self.trailer_layout.removeWidget(player)
+                body.removeWidget(player)
+                player.setMaximumHeight(16777215)
                 player.setWindowFlag(Qt.WindowType.Window,True)
                 player.showFullScreen()
             else:
                 player.setWindowFlag(Qt.WindowType.Window,False)
-                self.trailer_layout.addWidget(player)
+                player.setFixedHeight(max(200,min(455,self.browser.height()-150)))
+                body.addWidget(player)
                 player.showNormal()
         player.page().fullScreenRequested.connect(fullscreen)
         player.setHtml('<meta name="referrer" content="strict-origin-when-cross-origin"><body style="margin:0;background:#000"><iframe title="Bande-annonce" style="border:0;width:100%;height:100vh" allow="autoplay; fullscreen; encrypted-media" allowfullscreen src="https://www.youtube-nocookie.com/embed/'+self.trailer_id+'?autoplay=1"></iframe></body>',QUrl(ORIGIN+'/'))
-        self.trailer_layout.addWidget(player)
-        self.trailer_button.hide()
-        player.show()
+        body.addWidget(player)
+        popup.open()
     def last_room_path(self):
         if getattr(self.browser,'private',False) or not getattr(self.browser,'root',None):return None
         profile=re.sub(r'[^a-zA-Z0-9_-]','_',str(getattr(self.browser,'data',{}).get('active','default')))
