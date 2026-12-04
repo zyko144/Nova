@@ -2,6 +2,7 @@ $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 dotnet publish MediaHost/NovaMediaHost.csproj -c Release -r win-x64 --self-contained true -o MediaHost/bin-runtime
 if ($LASTEXITCODE -ne 0) { throw 'Compilation du moteur vidéo échouée' }
+Copy-Item neocine-trailer.js MediaHost/bin-runtime/neocine-trailer.js -Force
 Copy-Item autofill.js MediaHost/bin-runtime/autofill.js -Force
 Copy-Item protection.js MediaHost/bin-runtime/protection.js -Force
 python render_menu_icons.py

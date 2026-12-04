@@ -1,6 +1,9 @@
 import json,subprocess,time,unittest
 from types import SimpleNamespace
 from unittest.mock import Mock
+import sys
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from yoru import Yoru,playback_target
 
 class NativeSync(unittest.TestCase):

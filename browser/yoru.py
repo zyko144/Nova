@@ -105,9 +105,14 @@ class Yoru(QObject):
             saved=json.loads(path.read_text(encoding='utf-8'));link=saved['link']
             if not room_link(link):return
         except (OSError,ValueError,KeyError):return
-        from PySide6.QtWidgets import QMessageBox
-        if QMessageBox.question(self.browser,'YORU · Reprendre','Retrouver ta dernière soirée ?\n'+saved.get('title','Ta soirée'))==QMessageBox.StandardButton.Yes:
+        card=SweepButton('Reprendre ma dernière soirée')
+        card.setToolTip(str(saved.get('title','Ta soirée')))
+        card.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.linkbox.layout().insertWidget(0,card)
+        def resume():
+            card.hide()
             self.recovering=True;self.link.setText(link);self.connect_room();self.present_panel()
+        card.clicked.connect(resume)
     def session_action(self,action):
         if not self.state or not self.host:return
         body=json.dumps({'action':action,'source':self.state.get('source','')})

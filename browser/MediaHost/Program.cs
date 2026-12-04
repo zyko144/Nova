@@ -295,6 +295,8 @@ sealed class MediaWindow : Form
             web.CoreWebView2.Profile.IsPasswordAutosaveEnabled=false;
             string formScript=Path.Combine(AppContext.BaseDirectory,"autofill.js");
             if(File.Exists(formScript))await web.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(File.ReadAllText(formScript));
+            string trailer=Path.Combine(AppContext.BaseDirectory,"neocine-trailer.js");
+            if(File.Exists(trailer))await web.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(File.ReadAllText(trailer));
             string protection=Path.Combine(AppContext.BaseDirectory,"protection.js");
             if(File.Exists(protection))await web.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(File.ReadAllText(protection));
             web.CoreWebView2.WebMessageReceived += (_,e)=>{
