@@ -194,7 +194,7 @@ class Browser(Features,QMainWindow):
         self.top_tabs.tabMoved.connect(self.move_tab)
         row.addWidget(self.top_tabs)
         def button(name,callback,tip,width=42):
-            btn=QToolButton(); btn.setAutoRaise(True); btn.setCursor(Qt.CursorShape.ArrowCursor);btn.setIcon(icon(name)); btn.setIconSize(QSize(20,20)); btn.setFixedSize(width,54); btn.setToolTip(tip); btn.clicked.connect(callback); return btn
+            btn=QToolButton(); btn.setAutoRaise(True); btn.setCursor(Qt.CursorShape.ArrowCursor);btn.setIcon(icon(name)); btn.setIconSize(QSize(22,22)); btn.setFixedSize(width,54); btn.setToolTip(tip); btn.clicked.connect(callback); return btn
         new_tab_button = button('plus',lambda:self.new_tab(),'Nouvel onglet (Ctrl+T)')
         new_tab_button.setFixedSize(30,30)
         row.addWidget(new_tab_button,alignment=Qt.AlignmentFlag.AlignVCenter)
@@ -203,7 +203,7 @@ class Browser(Features,QMainWindow):
         row.addWidget(button('max',self.toggle_maximized,'Agrandir',48))
         close=button('close',self.close,'Fermer',52); close.setObjectName('closeWindow'); row.addWidget(close)
         column.addWidget(self.titlebar)
-        self.bar=bar=QToolBar('Navigation'); bar.setMovable(False); bar.setIconSize(QSize(20,20)); bar.setFixedHeight(58)
+        self.bar=bar=QToolBar('Navigation'); bar.setMovable(False); bar.setIconSize(QSize(22,22)); bar.setFixedHeight(58)
         column.addWidget(bar); self.setMenuWidget(chrome); self.chrome=chrome
         for name, callback, shortcut,tip in [('back', self.go_back, 'Alt+Left','Précédent'), ('forward', self.go_forward, 'Alt+Right','Suivant'), ('reload', lambda:self.current().reload(), 'Ctrl+R','Actualiser'), ('home', self.home, 'Alt+Home','Accueil')]:
             action = bar.addAction(icon(name),tip); action.triggered.connect(lambda checked=False, cb=callback:cb()); action.setShortcut(shortcut)
@@ -280,9 +280,6 @@ class Browser(Features,QMainWindow):
             if getattr(self,'_video_fullscreen_active',False):self.exit_video_fullscreen(previous)
             if previous is not None and not getattr(previous,'_closing',False):
                 if isinstance(previous,MediaView):previous.send('thumbnail')
-                elif previous.url().scheme() not in ('about','nova'):
-                    try:previous._preview=previous.grab().scaled(280,160,Qt.AspectRatioMode.KeepAspectRatio,Qt.TransformationMode.SmoothTransformation)
-                    except RuntimeError:pass
                 if time.monotonic()-getattr(previous,'_visited_at',time.monotonic())>300:self.revoke_site(previous)
             if current is not None:current._visited_at=time.monotonic()
             self._active_view=current
@@ -761,8 +758,6 @@ class Browser(Features,QMainWindow):
         if getattr(self,"floating",None) and self.tabs.widget(index) is self.floating.placeholder:self.floating.close()
         view=self.tabs.widget(index)
         if not self.confirm_close(view):return
-        from motion import close_tab as animate_close_tab
-        animate_close_tab(self.top_tabs,index,self)
         self.exit_video_fullscreen(view)
         self.revoke_site(view)
         view._closing=True
@@ -905,10 +900,10 @@ class Browser(Features,QMainWindow):
         self.statusBar().showMessage('Prêt',2000)
         if self.current() is view:
             self.sync()
-            from motion import enabled, PAGE_ENTRY
-            if enabled(self):
-                if isinstance(view,MediaView):view.send('page-motion',PAGE_ENTRY)
-                elif isinstance(view,QWebEngineView):view.page().runJavaScript(PAGE_ENTRY)
+        from motion import enabled, PAGE_CLICKS
+        if enabled(self):
+            if isinstance(view,MediaView):view.send('page-motion',PAGE_CLICKS)
+            elif isinstance(view,QWebEngineView):view.page().runJavaScript(PAGE_CLICKS)
     def permission(self,permission):
         if permission.permissionType().name=='ClipboardReadWrite':permission.deny();return
         answer=QMessageBox.question(self,'Autorisation du site',f'{permission.origin().toString()} demande : {permission.permissionType().name}.\nAutoriser ?',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)

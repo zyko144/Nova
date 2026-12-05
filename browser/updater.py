@@ -147,7 +147,7 @@ class Updater(QObject):
             reply.deleteLater()
             if not valid:
                 self.overlay.hide();path.unlink(missing_ok=True);self.statusChanged.emit('Téléchargement incomplet ou intégrité non vérifiée. Installation annulée.');return
-            final=path.with_suffix('');path.replace(final);self.archive=(final,digest.hexdigest(),version);self.statusChanged.emit('Mise à jour vérifiée, prête à installer.');self.overlay.progress(100,'Installation et redémarrage');QTimer.singleShot(400,self.install)
+            final=path.with_suffix('');path.replace(final);self.archive=(final,digest.hexdigest(),version);self.statusChanged.emit('Mise à jour vérifiée, prête à installer.');self.overlay.progress(100,'Installation et redémarrage');QTimer.singleShot(0,self.install)
         reply.readyRead.connect(read);reply.finished.connect(finished)
     def verify_release_signature(self,asset):
         manifest=next((x for x in self.available.get('assets',[]) if x.get('name')=='NOVA-UPDATE.json'),None)

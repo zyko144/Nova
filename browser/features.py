@@ -2,7 +2,7 @@
 import json,time,tempfile,shutil
 from pathlib import Path
 from urllib.parse import quote,urlsplit
-from PySide6.QtCore import Qt,QTimer,QUrl,QEvent,QSize,QByteArray
+from PySide6.QtCore import Qt,QTimer,QUrl,QEvent,QSize,QByteArray,QRectF
 from PySide6.QtGui import QAction,QKeySequence,QIcon,QPixmap,QPainter,QColor
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (QApplication,QLabel,QPushButton,QPlainTextEdit,QHBoxLayout,QVBoxLayout,QWidget,QMenu,QFileDialog,QTableWidget,QTableWidgetItem,QHeaderView)
@@ -10,7 +10,22 @@ from PySide6.QtWebEngineCore import QWebEnginePage
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from media_view import MediaView
 from ui import NovaDialog,NovaMessage
+from motion import ClickPulse,NeonSurface,enabled as motion_enabled
 from security import suspicious,host_of,sensitive_link,without_sensitive,download_warning,upgrade_http
+
+class ShieldHalo(NeonSurface):
+    def __init__(self,button,browser):
+        super().__init__(button,browser)
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.setGeometry(button.rect())
+
+    def paintEvent(self,event):
+        painter=QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        outline=QRectF(self.rect()).adjusted(3,3,-3,-3)
+        painter.setPen(self.neon_pen(outline.center(),1.2))
+        painter.drawRoundedRect(outline,9,9)
+
 
 class Features:
     windows=[]
@@ -23,8 +38,21 @@ class Features:
         self.hello=Hello(self)
         self.permission_timer=QTimer(self);self.permission_timer.setInterval(15000);self.permission_timer.timeout.connect(self.expire_permissions);self.permission_timer.start()
     def setup_feature_ui(self):
-        from main import icon
-        action=QAction(icon('shield'),'Protection de ce site',self);action.triggered.connect(self.site_panel);self.bar.insertAction(self.bar.actions()[4],action)
+        from design import svg_icon
+        pixmap=QPixmap(44,44)
+        pixmap.fill(Qt.GlobalColor.transparent)
+        renderer=QSvgRenderer(QByteArray(svg_icon('shield','#b985ff').encode()))
+        painter=QPainter(pixmap)
+        renderer.render(painter)
+        painter.end()
+        action=QAction(QIcon(pixmap),'Protection de ce site',self)
+        action.setObjectName('siteProtection')
+        action.triggered.connect(self.site_panel)
+        self.bar.insertAction(self.bar.actions()[4],action)
+        button=self.bar.widgetForAction(action)
+        button.setFixedSize(self.bar.widgetForAction(self.bar.actions()[0]).size())
+        self.shield_halo=ShieldHalo(button,self)
+        self.chrome_click=ClickPulse(self.chrome)
         self.capture_indicator=QLabel();self.capture_indicator.setStyleSheet('color:#eee;background:#333;border-radius:8px;padding:4px 9px;font-size:11px');self.capture_indicator.hide();self.bar.addWidget(self.capture_indicator)
         if self.private:
             self.setWindowTitle('Nova · Navigation privée');self.private_theme();badge=QLabel('Navigation privée');badge.setStyleSheet('color:#ccc;font-size:11px;padding:3px 8px;background:#252525;border-radius:9px');self.bar.addWidget(badge)
@@ -41,7 +69,7 @@ class Features:
             if not label.pixmap().isNull():label.setPixmap(p.scaled(30,20,Qt.AspectRatioMode.KeepAspectRatio,Qt.TransformationMode.SmoothTransformation))
         self.top_tabs.private_mode=True
         self.profile_action.setVisible(False) if hasattr(self,'profile_action') else None
-        names={'Précédent':'back','Suivant':'forward','Actualiser':'reload','Accueil':'home','Protection de ce site':'shield','Ajouter aux favoris':'star','Téléchargements':'download','Extensions':'extensions','Paramètres':'settings','Menu Nova':'menu'}
+        names={'Précédent':'back','Suivant':'forward','Actualiser':'reload','Accueil':'home','Ajouter aux favoris':'star','Téléchargements':'download','Extensions':'extensions','Paramètres':'settings','Menu Nova':'menu'}
         for action in self.bar.actions():
             name=names.get(action.text())
             if name:
@@ -49,7 +77,9 @@ class Features:
         self.setStyleSheet(self.styleSheet()+'''QMainWindow,QTabWidget::pane,QWidget#chrome,QWidget#titleBar{background:#080808}QToolBar{background:#111111;border-bottom:1px solid #242424}QLineEdit{background:#191919;color:#e5e5e5;border:1px solid #333}QToolButton:hover{background:#292929}QMenu{background:#171717;color:#ddd;border:1px solid #333}QMenu::item:selected{background:#303030}''')
         from ui import neutral_style,monochrome
         from PySide6.QtWidgets import QToolButton
-        for button in self.chrome.findChildren(QToolButton):button.setIcon(monochrome(button.icon(),24))
+        for button in self.chrome.findChildren(QToolButton):
+            action=button.defaultAction()
+            if action is None or action.objectName()!='siteProtection':button.setIcon(monochrome(button.icon(),24))
         for action in self.address.actions():action.setIcon(monochrome(action.icon(),20))
         self.setStyleSheet(neutral_style(self.styleSheet()))
         self.chrome.setStyleSheet('QToolButton{color:#ccc}');self.top_tabs.update()
@@ -433,6 +463,11 @@ class Features:
             self.address.clearFocus()
 
     def eventFilter(self,obj,event):
+        if (event.type()==QEvent.Type.MouseButtonPress and isinstance(obj,QWidget)
+                and event.button()==Qt.MouseButton.LeftButton
+                and (obj is self.chrome or self.chrome.isAncestorOf(obj))
+                and getattr(self,'chrome_click',None) and motion_enabled(self)):
+            self.chrome_click.play(event.globalPosition().toPoint())
         if (event.type() == QEvent.Type.MouseButtonPress and isinstance(obj,QWidget)
                 and obj.window() is self and obj is not self.address
                 and not self.address.isAncestorOf(obj)):
