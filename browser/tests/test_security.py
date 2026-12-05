@@ -67,7 +67,7 @@ class PrivacyTest(unittest.TestCase):
         class Handler(BaseHTTPRequestHandler):
             def log_message(self,*args):pass
             def do_GET(self):
-                body=("<script>opener.postMessage('returned','*');window.close()</script>" if self.path=='/child' else "<button style='width:200px;height:100px' onclick=\"document.title='clicked';let login=window.open('about:blank','login','width=500,height=500');login.location='/child'\">Login</button><script>addEventListener('message',e=>{if(e.data==='returned')document.title='auth-returned'})</script>").encode()
+                body=("<script>opener.postMessage('returned','*');window.close()</script>" if self.path=='/child' else "<button style='width:200px;height:100px' onclick=\"document.title='clicked';let login=window.open('about:blank','login','width=500,height=500');login.location='/child'\">Login</button><script>let returns=0;addEventListener('message',e=>{if(e.data==='returned')document.title='auth-returned-'+(++returns)})</script>").encode()
                 self.send_response(200);self.send_header('Content-Type','text/html');self.end_headers();self.wfile.write(body)
         server=ThreadingHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start()
         b=Browser();b.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen,True);b.show();v=b.current()
@@ -81,6 +81,19 @@ class PrivacyTest(unittest.TestCase):
         try:
             v.setUrl(QUrl('http://127.0.0.1:'+str(server.server_port)+'/'))
             self.assertTrue(wait(lambda:not v.page().isLoading() and v.url().host()=='127.0.0.1'))
-            QTest.mouseClick(v.focusProxy() or v,Qt.MouseButton.LeftButton,pos=QPoint(70,40))
-            self.assertTrue(wait(lambda:v.title()=='auth-returned'),str((v.title(),b.tabs.count(),b.events)));self.assertTrue(wait(lambda:b.tabs.count()==1))
+            v.page().runJavaScript("""document.body.insertAdjacentHTML('beforeend',
+              '<dialog style="margin:0;left:10px;top:10px"><button style="width:160px;height:80px">Confirmer</button></dialog>');
+              const dialog=document.querySelector('dialog');
+              dialog.querySelector('button').onclick=()=>{dialog.close();document.title='confirmed'};
+              dialog.showModal();document.title='confirmation-ready';""")
+            self.assertTrue(wait(lambda:v.title()=='confirmation-ready'))
+            b.animate_page_arrival()
+            self.assertTrue(b.page_arrival.testAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents))
+            QTest.mouseClick(v.focusProxy() or v,Qt.MouseButton.LeftButton,pos=QPoint(70,50))
+            self.assertTrue(wait(lambda:v.title()=='confirmed'))
+            for attempt in (1,2):
+                b.animate_page_arrival()
+                QTest.mouseClick(v.focusProxy() or v,Qt.MouseButton.LeftButton,pos=QPoint(70,40))
+                self.assertTrue(wait(lambda:v.title()==f'auth-returned-{attempt}'),str((v.title(),b.tabs.count(),b.events)))
+                self.assertTrue(wait(lambda:b.tabs.count()==1))
         finally:b.close();server.shutdown();server.server_close()

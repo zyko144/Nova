@@ -75,6 +75,33 @@ class ClickPulse(QWidget):
         painter.drawEllipse(QPointF(self.rect().center()),radius,radius)
 
 
+class PageArrival(QWidget):
+    """Briefly soften the arrival of content without touching the page or its input."""
+    def __init__(self,parent):
+        super().__init__(parent)
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.animation=QVariantAnimation(self)
+        self.animation.setStartValue(1.0)
+        self.animation.setEndValue(0.0)
+        self.animation.setDuration(145)
+        self.animation.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self.animation.valueChanged.connect(lambda _:self.update())
+        self.animation.finished.connect(self.hide)
+        self.hide()
+
+    def play(self):
+        self.animation.stop()
+        self.setGeometry(self.parentWidget().rect())
+        self.show()
+        self.raise_()
+        self.animation.start()
+
+    def paintEvent(self,event):
+        painter=QPainter(self)
+        alpha=round(31*(self.animation.currentValue() or 0))
+        painter.fillRect(event.rect(),QColor(39,20,61,alpha))
+
+
 PAGE_CLICKS = r'''(() => {
   if (!document.documentElement || document.documentElement.dataset.novaClickFeedback) return;
   document.documentElement.dataset.novaClickFeedback = '1';

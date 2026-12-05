@@ -1,25 +1,29 @@
 from pathlib import Path
 from PySide6.QtCore import Qt,QSize,QRectF,QPoint
-from PySide6.QtGui import QPainter,QColor,QPixmap,QIcon,QFont,QBitmap
+from PySide6.QtGui import QPainter,QColor,QPixmap,QIcon,QFont
 from PySide6.QtWidgets import (QDialog,QVBoxLayout,QHBoxLayout,QLabel,QPushButton,QLineEdit,
     QDialogButtonBox,QMessageBox as OriginalMessageBox,QTabBar,QToolButton,QGridLayout,QFrame)
 
 ASSETS=Path(__file__).parent/'assets'
-CONTROL_NAMES=['back','forward','reload','home','star','download','extensions','profile','settings','vpn','plus','close','min','max','search','video']
+CONTROL_NAMES=['back','forward','reload','home','star','download','extensions','profile','settings','vpn','plus','close','min','max','search','video','shield','menu']
 _icons={}
+_toolbar_atlas=None
 def generated_icon(name,size=24):
+    global _toolbar_atlas
     if name not in CONTROL_NAMES:return QIcon()
     key=(name,size)
     if key not in _icons:
-        atlas=QPixmap(str(ASSETS/'nova-controls.png'))
-        if atlas.isNull():return QIcon()
-        index=CONTROL_NAMES.index(name); col=index%4;row=index//4
-        x=round(col*atlas.width()/4);y=round(row*atlas.height()/4)
-        rect=(x,y,round((col+1)*atlas.width()/4)-x,round((row+1)*atlas.height()/4)-y)
-        # Sampling a sprite cell is performed at render time, preserving source artwork.
-        cell=atlas.copy(*rect)
-        cell.setMask(QBitmap.fromImage(cell.toImage().createAlphaMask()))
-        _icons[key]=QIcon(cell.scaled(size,size,Qt.AspectRatioMode.KeepAspectRatio,Qt.TransformationMode.SmoothTransformation))
+        if _toolbar_atlas is None:_toolbar_atlas=QPixmap(str(ASSETS/'nova-toolbar.png'))
+        if _toolbar_atlas.isNull():return QIcon()
+        row,col=divmod(CONTROL_NAMES.index(name),5)
+        width,height=_toolbar_atlas.width()//5,_toolbar_atlas.height()//4
+        cell=_toolbar_atlas.copy(col*width,row*height,width,height)
+        icon=QIcon()
+        for density in (1,2):
+            pixmap=cell.scaled(size*density,size*density,Qt.AspectRatioMode.KeepAspectRatio,Qt.TransformationMode.SmoothTransformation)
+            pixmap.setDevicePixelRatio(density)
+            icon.addPixmap(pixmap)
+        _icons[key]=icon
     return _icons[key]
 
 DIALOG_STYLE="""QDialog{background:#17171b;color:#eeeeef;border:1px solid #3a3a43;border-radius:12px}QLabel{color:#aaaab5;background:transparent;font-size:13px}QLabel#heading{color:#f0f0f2;font-size:21px;font-weight:600}QLineEdit{background:#101013;color:#e6e6eb;border:1px solid #3b3b44;border-radius:8px;padding:10px;font-size:14px;min-width:250px}QLineEdit:focus{border-color:#9779d1}QPushButton{background:#27272e;color:#dedee5;border:1px solid #42424c;border-radius:7px;padding:8px 14px;font-size:12px}QPushButton:hover{background:#34343d;border-color:#686875}QPushButton#primary{background:#7956bb;color:white;border:0}QPushButton#quiet{background:transparent;border:0;padding:6px;color:#b7b7c2}QPlainTextEdit{background:#111114;color:#dddde2;border:1px solid #3c3c43;border-radius:8px;padding:10px}QCheckBox{color:#bbbcc4;font-size:12px}"""

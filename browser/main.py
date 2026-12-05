@@ -185,6 +185,8 @@ class Browser(Features,QMainWindow):
         self.tabs.currentChanged.connect(self.tab_changed)
         self.tabs.tabBar().hide()
         self.setCentralWidget(self.tabs)
+        from motion import PageArrival
+        self.page_arrival=PageArrival(self.tabs)
         chrome=QWidget(); chrome.setObjectName('chrome'); column=QVBoxLayout(chrome); column.setContentsMargins(0,0,0,0); column.setSpacing(0)
         self.titlebar=TitleBar(self); row=QHBoxLayout(self.titlebar); row.setContentsMargins(14,0,0,0); row.setSpacing(0)
         logo=QLabel();logo.setFixedWidth(36);logo.setAlignment(Qt.AlignmentFlag.AlignCenter);logo.setPixmap(icon('logo',30).pixmap(30,30));row.addWidget(logo);row.addSpacing(12)
@@ -285,9 +287,14 @@ class Browser(Features,QMainWindow):
             self._active_view=current
             if previous is not None and not getattr(previous,'_closing',False) and self.data['preferences'].get('pause_background_tabs',True):self.pause_view(previous)
             if current is not None:self.resume_view(current)
+            self.animate_page_arrival()
         self.sync(force=True)
         if hasattr(self,'_session_timer') and self._session_ready:self._session_timer.start()
         self.top_tabs.update()
+    def animate_page_arrival(self):
+        from motion import enabled
+        if self.isVisible() and enabled(self):
+            self.page_arrival.play()
     def save_session(self):
         if self.private or not self._session_ready:return
         from sessions import snapshot
@@ -705,7 +712,7 @@ class Browser(Features,QMainWindow):
     def downloads_menu(self,checked=None):
         if self._private_locked:return
         self.download_panel.show_panel(toggle=isinstance(checked,bool))
-    def new_tab(self, url=None):
+    def new_tab(self, url=None, *, popup=False):
         view=NovaWebView(self); page=Page(self.profile,self);page.setBackgroundColor(QColor('#080808' if self.private else '#07060e')); view.setPage(page)
         install_bridge(self,view)
         settings=page.settings()
@@ -730,6 +737,9 @@ class Browser(Features,QMainWindow):
         view.urlChanged.connect(lambda u:self.page_url_changed(view))
         view.loadFinished.connect(lambda ok:self.loaded(view,ok))
         page.recentlyAudibleChanged.connect(lambda *args:self.top_tabs.update())
+        if popup:
+            # openIn() owns the first navigation and the connection to window.opener.
+            return view
         if isinstance(url,QUrl):
             if self.permit_navigation(url,view):view.setUrl(QUrl(upgrade_http(url.toString(),self.http_exceptions)))
         else:
@@ -900,10 +910,10 @@ class Browser(Features,QMainWindow):
         self.statusBar().showMessage('Prêt',2000)
         if self.current() is view:
             self.sync()
+            self.animate_page_arrival()
         from motion import enabled, PAGE_CLICKS
-        if enabled(self):
-            if isinstance(view,MediaView):view.send('page-motion',PAGE_CLICKS)
-            elif isinstance(view,QWebEngineView):view.page().runJavaScript(PAGE_CLICKS)
+        if isinstance(view,QWebEngineView) and view.url().scheme()=='about' and enabled(self):
+            view.page().runJavaScript(PAGE_CLICKS)
     def permission(self,permission):
         if permission.permissionType().name=='ClipboardReadWrite':permission.deny();return
         answer=QMessageBox.question(self,'Autorisation du site',f'{permission.origin().toString()} demande : {permission.permissionType().name}.\nAutoriser ?',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)

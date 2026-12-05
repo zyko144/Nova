@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (QApplication,QLabel,QPushButton,QPlainTextEdit,QH
 from PySide6.QtWebEngineCore import QWebEnginePage
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from media_view import MediaView
-from ui import NovaDialog,NovaMessage
+from ui import NovaDialog,NovaMessage,generated_icon
 from motion import ClickPulse,NeonSurface,enabled as motion_enabled
 from security import suspicious,host_of,sensitive_link,without_sensitive,download_warning,upgrade_http
 
@@ -38,14 +38,7 @@ class Features:
         self.hello=Hello(self)
         self.permission_timer=QTimer(self);self.permission_timer.setInterval(15000);self.permission_timer.timeout.connect(self.expire_permissions);self.permission_timer.start()
     def setup_feature_ui(self):
-        from design import svg_icon
-        pixmap=QPixmap(44,44)
-        pixmap.fill(Qt.GlobalColor.transparent)
-        renderer=QSvgRenderer(QByteArray(svg_icon('shield','#b985ff').encode()))
-        painter=QPainter(pixmap)
-        renderer.render(painter)
-        painter.end()
-        action=QAction(QIcon(pixmap),'Protection de ce site',self)
+        action=QAction(generated_icon('shield'),'Protection de ce site',self)
         action.setObjectName('siteProtection')
         action.triggered.connect(self.site_panel)
         self.bar.insertAction(self.bar.actions()[4],action)
@@ -297,15 +290,24 @@ class Features:
         return
     def popup_request(self,view,request):
         if self._private_locked:return
-        now=time.monotonic()
-        if not request.isUserInitiated() or now-getattr(view,'_last_popup',0)<2:
-            self.local_event(view,'Fenêtre publicitaire ou ouverture répétée bloquée');return
-        view._last_popup=now
-        if self.permit_navigation(request.requestedUrl(),view):
-            child=self.new_tab();child._popup=True;request.openIn(child.page())
+        url=request.requestedUrl()
+        if not request.isUserInitiated() or (not url.isEmpty() and url.toString()!='about:blank'
+                                             and url.scheme() not in ('https','http')):
+            self.local_event(view,'Fenêtre automatique ou adresse non prise en charge bloquée')
+            return
+        open_popups=sum(getattr(self.tabs.widget(index),'_popup_opener',None) is view
+                        for index in range(self.tabs.count()))
+        if open_popups>=4:
+            self.local_event(view,'Ferme une fenêtre de ce site avant de réessayer')
+            return
+        if self.permit_navigation(url,view):
+            child=self.new_tab(popup=True)
+            child._popup=True
+            child._popup_opener=view
             def close_popup():
                 child._dirty=False;self.close_tab(self.tabs.indexOf(child))
             child.page().windowCloseRequested.connect(close_popup)
+            request.openIn(child.page())
     def view_script(self,view,script):
         if isinstance(view,MediaView):view.send('script',script)
         elif isinstance(view,QWebEngineView):self.run_media_script(view,script)
