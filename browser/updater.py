@@ -186,11 +186,13 @@ class Updater(QObject):
             self.install_failed('Impossible de préparer le script de mise à jour.')
             return
         try:
-            installer=subprocess.Popen(['powershell.exe','-NoProfile','-ExecutionPolicy','Bypass','-File',str(script),'-Archive',str(archive),'-Sha256',digest,'-InstallPath',str(Path(sys.executable).parent),'-ParentPid',str(os.getpid()),'-Version',version,'-StatePath',str(self.directory)],creationflags=subprocess.CREATE_NO_WINDOW)
+            installer=subprocess.Popen(['powershell.exe','-NoProfile','-ExecutionPolicy','Bypass','-File',str(script),'-Archive',str(archive),'-Sha256',digest,'-InstallPath',str(Path(sys.executable).parent),'-ParentPid',str(os.getpid()),'-Version',version,'-StatePath',str(self.directory)],cwd=self.directory,creationflags=subprocess.CREATE_NO_WINDOW)
         except OSError:
             self.install_failed('Impossible de démarrer l’installation.')
             return
-        if not self.browser.close():
+        other_windows=[window for window in QApplication.topLevelWidgets()
+                       if isinstance(window,type(self.browser)) and window is not self.browser and window.isVisible()]
+        if not all(window.close() for window in [*other_windows,self.browser]):
             # The helper is waiting for Nova to exit, so cancellation is still safe.
             installer.terminate()
             self.install_failed('Mise à jour reportée. Vos onglets sont encore ouverts.')

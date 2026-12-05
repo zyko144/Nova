@@ -19,7 +19,25 @@ $newInstalled=$false
 function Save-Result([bool]$Success,[string]$Message) {
     @{success=$Success;version=$Version;message=$Message}|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $stateFull 'update-result.json') -Encoding UTF8
 }
+function Move-UpdateDirectory([string]$Source,[string]$Destination) {
+    # Windows can hold a directory briefly after the owning process exits.
+    $clock=[Diagnostics.Stopwatch]::StartNew()
+    while ($true) {
+        try {
+            [IO.Directory]::Move($Source,$Destination)
+            return
+        } catch {
+            $cause=$_.Exception.GetBaseException()
+            if ($clock.Elapsed.TotalSeconds -ge 25 -or
+                ($cause -isnot [IO.IOException] -and $cause -isnot [UnauthorizedAccessException]) -or
+                -not [IO.Directory]::Exists($Source) -or [IO.Directory]::Exists($Destination)) { throw }
+            Start-Sleep -Milliseconds 500
+        }
+    }
+}
 try {
+    Set-Location -LiteralPath $stateFull
+    [Environment]::CurrentDirectory=$stateFull
     if ($Version -notmatch '^\d+\.\d+\.\d+$' -or $Sha256 -notmatch '^[a-fA-F0-9]{64}$') { throw 'Métadonnées de mise à jour invalides.' }
     if ((-not (Test-Path -LiteralPath (Join-Path $installFull 'Nova.exe')) -and -not (Test-Path -LiteralPath (Join-Path $installFull 'NovaBrowser.exe'))) -or -not (Test-Path -LiteralPath (Join-Path $installFull '_internal'))) { throw 'Dossier Nova invalide.' }
     if (-not $archiveFull.StartsWith($stateFull.TrimEnd('\')+'\',[StringComparison]::OrdinalIgnoreCase)) { throw 'Archive hors du dossier de mise à jour.' }
@@ -50,19 +68,21 @@ try {
     foreach($target in @($stageFull,$backupFull)) {
         if ([IO.Directory]::GetParent([IO.Path]::GetFullPath($target)).FullName -ne $parentFolder -or $target -eq $installFull) { throw 'Dossier de remplacement invalide.' }
     }
-    Move-Item -LiteralPath $installFull -Destination $backupFull
+    Move-UpdateDirectory $installFull $backupFull
     $movedOld=$true
-    Move-Item -LiteralPath $stageFull -Destination $installFull
+    Move-UpdateDirectory $stageFull $installFull
     $newInstalled=$true
     Save-Result $true ('Nova '+$Version+' est installé. Vos données ont été conservées.')
-    Start-Process -FilePath (Join-Path $installFull 'Nova.exe')
+    Start-Process -FilePath (Join-Path $installFull 'Nova.exe') -WorkingDirectory $installFull
     # The previous installation is intentionally retained as a rollback backup.
 } catch {
     $message=$_.Exception.Message
     if ($movedOld -and -not $newInstalled -and -not (Test-Path -LiteralPath $installFull)) {
-        Move-Item -LiteralPath $backupFull -Destination $installFull
+        Move-UpdateDirectory $backupFull $installFull
     }
     Save-Result $false ('Installation interrompue : '+$message)
-    if (Test-Path -LiteralPath (Join-Path $installFull 'Nova.exe')) { Start-Process -FilePath (Join-Path $installFull 'Nova.exe') }
+    $restart=Join-Path $installFull 'Nova.exe'
+    if (-not (Test-Path -LiteralPath $restart)) { $restart=Join-Path $installFull 'NovaBrowser.exe' }
+    if (Test-Path -LiteralPath $restart) { Start-Process -FilePath $restart -WorkingDirectory $installFull }
     exit 1
 }
