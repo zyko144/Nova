@@ -281,12 +281,21 @@ class SettingsPage(InternalPage):
         header=QHBoxLayout();titles=QVBoxLayout();titleLabel=text('Paramètres','pageTitle');titleLabel.setMinimumWidth(260);titles.addWidget(titleLabel);titles.addWidget(text('Personnalisez votre navigateur.'));header.addLayout(titles);header.addStretch()
         search=QLineEdit();search.setPlaceholderText('Rechercher un réglage…');search.setMaximumWidth(290);search.setMinimumWidth(160);header.addWidget(search);col.addLayout(header)
         self.stack=QStackedWidget();col.addWidget(self.stack);root.addWidget(content);root.addStretch(1)
+        from motion import SectionFade
+        self.section_fade=SectionFade(self.stack)
         for index,(name,_) in enumerate(self.sections):
             scroll=QScrollArea();scroll.setWidgetResizable(True);body=QWidget();body.setObjectName('settingsBody');body.setStyleSheet('QWidget#settingsBody{background:transparent}');layout=QVBoxLayout(body);layout.setContentsMargins(0,0,4,0);layout.setSpacing(16 if index==2 else 22)
             self.build_section(index,layout);layout.addStretch();scroll.setWidget(body);self.stack.addWidget(scroll)
         self.nav.currentRowChanged.connect(lambda i:titleLabel.setText(self.sections[i][0]) if 0<=i<len(self.sections) else None)
         self.nav.currentRowChanged.connect(self.stack.setCurrentIndex);self.nav.setCurrentRow(0)
+        self.stack.currentChanged.connect(self.animate_section)
         search.textChanged.connect(lambda value:self.filter(value))
+    def animate_section(self,*_):
+        from motion import enabled
+        if self.isVisible() and enabled(self.browser):self.section_fade.play()
+    def showEvent(self,event):
+        super().showEvent(event)
+        self.animate_section()
     def filter(self,value):
         first=None
         for i,(name,_) in enumerate(self.sections):

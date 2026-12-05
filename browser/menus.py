@@ -84,7 +84,7 @@ class NovaMenu(QMenu):
         from motion import fade_popup
         owner=self.parentWidget()
         while owner is not None and not hasattr(owner,'data'):owner=owner.parentWidget()
-        fade_popup(self,owner)
+        fade_popup(self,owner,duration=135)
     def section(self,title):
         label=QLabel(title);label.setTextFormat(Qt.TextFormat.PlainText);label.setStyleSheet('QLabel{background:transparent;color:#92929f;font-size:11px;font-weight:500;padding:10px 12px 4px}');action=QWidgetAction(self);action.setDefaultWidget(label);action.setEnabled(False);self.addAction(action);return action
     def entry(self,title,symbol,callback=None,shortcut='',enabled=True):

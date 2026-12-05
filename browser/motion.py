@@ -2,7 +2,7 @@
 import ctypes,sys,time
 from PySide6.QtCore import Qt,QPropertyAnimation,QEasingCurve,QTimer,QVariantAnimation,QPointF
 from PySide6.QtGui import QBrush,QColor,QConicalGradient,QPainter,QPen
-from PySide6.QtWidgets import QWidget
+from PySide6.QtWidgets import QGraphicsOpacityEffect,QWidget
 
 def enabled(browser):
     if browser is not None and not browser.data['preferences'].get('animations',True):return False
@@ -11,11 +11,31 @@ def enabled(browser):
         if ctypes.windll.user32.SystemParametersInfoW(0x1042,0,ctypes.byref(value),0) and not value.value:return False
     return True
 
-def fade_popup(widget,browser=None):
+def fade_popup(widget,browser=None, *, duration=90):
     old=getattr(widget,'_nova_fade',None)
     if old:old.stop();old.deleteLater()
     if not enabled(browser):widget.setWindowOpacity(1);return
-    animation=QPropertyAnimation(widget,b'windowOpacity',widget);animation.setDuration(90);animation.setStartValue(.72);animation.setEndValue(1.0);animation.setEasingCurve(QEasingCurve.Type.OutCubic);widget._nova_fade=animation;animation.start()
+    animation=QPropertyAnimation(widget,b'windowOpacity',widget);animation.setDuration(duration);animation.setStartValue(.58);animation.setEndValue(1.0);animation.setEasingCurve(QEasingCurve.Type.OutCubic);widget._nova_fade=animation;animation.start()
+
+
+class SectionFade(QPropertyAnimation):
+    def __init__(self,section):
+        effect=QGraphicsOpacityEffect(section)
+        effect.setOpacity(1)
+        effect.setEnabled(False)
+        section.setGraphicsEffect(effect)
+        super().__init__(effect,b'opacity',section)
+        self.effect=effect
+        self.setStartValue(.42)
+        self.setEndValue(1.0)
+        self.setDuration(160)
+        self.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self.finished.connect(lambda:self.effect.setEnabled(False))
+
+    def play(self):
+        self.stop()
+        self.effect.setEnabled(True)
+        self.start()
 
 
 class NeonSurface(QWidget):
