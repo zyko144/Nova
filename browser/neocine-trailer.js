@@ -14,7 +14,7 @@
         const label = [link.textContent, link.title, link.getAttribute('aria-label')].join(' ');
         if (!/bande[ -]annonce|\btrailer\b/i.test(label)) continue;
         const url = new URL(link.href || link.src, location.href);
-        if (!['www.youtube.com','youtube.com','www.youtube-nocookie.com','youtu.be'].includes(url.hostname)) continue;
+        if (url.protocol !== 'https:' || !['www.youtube.com','youtube.com','www.youtube-nocookie.com','youtu.be'].includes(url.hostname)) continue;
         const candidate = url.searchParams.get('v') || url.pathname.split('/').pop();
         if (/^[\w-]{11}$/.test(candidate)) { id = candidate; break; }
       }
@@ -35,7 +35,13 @@
       }
       id = resolvedId;
     }
-    const value = JSON.stringify({type:'yoru-trailer', id:id || '', title:title.slice(0,120), url:location.href});
+    let poster = '';
+    if (id) {
+      const cover = document.querySelector('main img[alt*="affiche" i], main img[alt*="poster" i], main img[src*="image.tmdb.org"][src*="/w342/"], main img[src*="image.tmdb.org"][src*="/w500/"]');
+      const source = cover?.getAttribute('src') || document.querySelector('meta[property="og:image"]')?.content || '';
+      poster = source.match(/^https:\/\/image\.tmdb\.org\/t\/p\/(?:original|w\d+)\/([\w-]+\.(?:jpg|jpeg|png|webp))$/i)?.[1] || '';
+    }
+    const value = JSON.stringify({type:'yoru-trailer', id:id || '', title:title.slice(0,120), poster, url:location.href});
     if (value !== previous) { previous = value; window.chrome?.webview?.postMessage(JSON.parse(value)); }
   }
   setInterval(report, 500);

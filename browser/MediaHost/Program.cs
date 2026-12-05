@@ -177,7 +177,10 @@ sealed class MediaWindow : Form
         if(message.Msg==WM_MOUSEACTIVATE) {
             base.WndProc(ref message);
             message.Result=new IntPtr(1);
-            if(web.CoreWebView2!=null)BeginInvoke((Action)(()=>web.Focus()));
+            if(web.CoreWebView2!=null){
+                Send(new {type="content-click"});
+                BeginInvoke((Action)(()=>web.Focus()));
+            }
             return;
         }
         base.WndProc(ref message);
@@ -303,7 +306,9 @@ sealed class MediaWindow : Form
                 try {
                     if(e.WebMessageAsJson.Length>20000)return;
                     var moviePage=new Uri(e.Source);
-                    if(moviePage.Host is "neocine.xyz" or "www.neocine.xyz"){
+                    if(moviePage.Scheme == "https" && moviePage.IsDefaultPort &&
+                       (moviePage.Host is "neocine.xyz" or "www.neocine.xyz") &&
+                       moviePage.AbsoluteUri == new Uri(web.CoreWebView2.Source).AbsoluteUri){
                         using var message=JsonDocument.Parse(e.WebMessageAsJson);
                         if(message.RootElement.TryGetProperty("type",out var kind)&&kind.GetString()=="yoru-trailer"){
                             Send(new {type="yoru-trailer",value=message.RootElement});return;

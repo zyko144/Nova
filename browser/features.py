@@ -31,7 +31,7 @@ class Features:
         for key,cb in [('Ctrl+Shift+N',self.private_window),('Ctrl+Shift+S',self.capture_page),('Ctrl+Shift+M',self.toggle_mute),('Ctrl+Shift+F',self.toggle_focus),('Ctrl+Shift+P',self.toggle_presentation)]:
             a=QAction(self);a.setShortcut(QKeySequence(key));a.triggered.connect(cb);self.addAction(a)
         self.top_tabs.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu);self.top_tabs.customContextMenuRequested.connect(self.tab_menu)
-        self.top_tabs.installEventFilter(self);self.preview_timer=QTimer(self);self.preview_timer.setSingleShot(True);self.preview_timer.setInterval(600);self.preview_timer.timeout.connect(self.show_tab_preview);self.hover_index=-1;self.preview_popup=None
+        self.preview_timer=QTimer(self);self.preview_timer.setSingleShot(True);self.preview_timer.setInterval(600);self.preview_timer.timeout.connect(self.show_tab_preview);self.hover_index=-1;self.preview_popup=None
         self.recovery_timer=QTimer(self);self.recovery_timer.setSingleShot(True);self.recovery_timer.setInterval(350);self.recovery_timer.timeout.connect(self.save_session)
     def private_theme(self):
         from private_home import PRIVATE_LOGO
@@ -425,7 +425,18 @@ class Features:
         if preview is not None and not preview.isNull():p.setPixmap(preview);p.setToolTip(view.title())
         else:p.setText(view.title()[:90]+'\n'+host_of(view.url().toString()))
         p.move(self.top_tabs.mapToGlobal(self.top_tabs.tabRect(i).bottomLeft()));p.show();self.preview_popup=p
+    def dismiss_address_focus(self):
+        if self.focusWidget() is self.address:
+            view=self.current()
+            if view is not None:view._focus_new_tab=False
+            self.address.deselect()
+            self.address.clearFocus()
+
     def eventFilter(self,obj,event):
+        if (event.type() == QEvent.Type.MouseButtonPress and isinstance(obj,QWidget)
+                and obj.window() is self and obj is not self.address
+                and not self.address.isAncestorOf(obj)):
+            self.dismiss_address_focus()
         if obj is getattr(self,'top_tabs',None):
             if event.type()==QEvent.Type.MouseMove:
                 index=obj.tabAt(event.position().toPoint())

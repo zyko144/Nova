@@ -21,6 +21,14 @@ class BrowserPolishTest(unittest.TestCase):
     def test_new_tab_keeps_address_focus_when_home_loads(self):
         self.b.new_tab();self.assertIs(self.b.focusWidget(),self.b.address);QTest.qWait(250);self.assertIs(self.b.focusWidget(),self.b.address)
         self.b.address.setText('ma recherche');QTest.qWait(50);self.assertEqual(self.b.address.text(),'ma recherche')
+    def test_clicking_outside_address_clears_its_focus_and_selection(self):
+        self.b.new_tab()
+        self.b.address.setText('https://example.test')
+        self.b.address.selectAll()
+        QTest.mouseClick(self.b.bar,Qt.MouseButton.LeftButton)
+        QTest.qWait(100)
+        self.assertIsNot(self.b.focusWidget(),self.b.address)
+        self.assertFalse(self.b.address.hasSelectedText())
     def test_permission_decision_survives_repeated_request_and_alias(self):
         view=self.b.current();delivered=Mock()
         def choose(dialog):

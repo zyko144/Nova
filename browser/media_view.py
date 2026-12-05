@@ -22,6 +22,7 @@ class MediaView(QWidget):
     newTabRequested = Signal(str)
     settingsRequested = Signal()
     readyChanged = Signal()
+    contentClicked = Signal()
     iconChanged = Signal(object)
     backRequested = Signal()
     shortcutRequested = Signal(str)
@@ -70,6 +71,7 @@ class MediaView(QWidget):
             try: event=json.loads(line)
             except (ValueError,UnicodeError): continue
             kind=event.get('type'); value=event.get('value')
+            if kind=='content-click':self.contentClicked.emit();continue
             if kind=='yoru-trailer':
                 self.trailer_info=value
                 continue

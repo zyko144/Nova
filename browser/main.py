@@ -195,13 +195,15 @@ class Browser(Features,QMainWindow):
         row.addWidget(self.top_tabs)
         def button(name,callback,tip,width=42):
             btn=QToolButton(); btn.setAutoRaise(True); btn.setCursor(Qt.CursorShape.ArrowCursor);btn.setIcon(icon(name)); btn.setIconSize(QSize(20,20)); btn.setFixedSize(width,54); btn.setToolTip(tip); btn.clicked.connect(callback); return btn
-        row.addWidget(button('plus',lambda:self.new_tab(),'Nouvel onglet (Ctrl+T)'))
+        new_tab_button = button('plus',lambda:self.new_tab(),'Nouvel onglet (Ctrl+T)')
+        new_tab_button.setFixedSize(30,30)
+        row.addWidget(new_tab_button,alignment=Qt.AlignmentFlag.AlignVCenter)
         row.addStretch()
         row.addWidget(button('min',self.showMinimized,'Réduire',48))
         row.addWidget(button('max',self.toggle_maximized,'Agrandir',48))
         close=button('close',self.close,'Fermer',52); close.setObjectName('closeWindow'); row.addWidget(close)
         column.addWidget(self.titlebar)
-        self.bar=bar=QToolBar('Navigation'); bar.setMovable(False); bar.setIconSize(QSize(26,26)); bar.setFixedHeight(58)
+        self.bar=bar=QToolBar('Navigation'); bar.setMovable(False); bar.setIconSize(QSize(20,20)); bar.setFixedHeight(58)
         column.addWidget(bar); self.setMenuWidget(chrome); self.chrome=chrome
         for name, callback, shortcut,tip in [('back', self.go_back, 'Alt+Left','Précédent'), ('forward', self.go_forward, 'Alt+Right','Suivant'), ('reload', lambda:self.current().reload(), 'Ctrl+R','Actualiser'), ('home', self.home, 'Alt+Home','Accueil')]:
             action = bar.addAction(icon(name),tip); action.triggered.connect(lambda checked=False, cb=callback:cb()); action.setShortcut(shortcut)
@@ -223,7 +225,7 @@ class Browser(Features,QMainWindow):
         self.setStyleSheet(self.styleSheet()+'''QWidget#chrome,QWidget#titleBar{background:#080611}QToolBar{background:#100d1c;padding:4px 16px;spacing:16px;border-bottom:1px solid #21172e}QToolButton{padding:6px}QToolButton#closeWindow:hover{background:#b62b51}QTabBar::tab{background:transparent;min-width:170px;max-width:230px;padding:14px 20px;border:0;color:#b8abc9}QTabBar::tab:selected{background:#1a1429;border-top:0;border-top-left-radius:20px;border-top-right-radius:20px;color:#f8f1ff}QLineEdit{padding:10px 16px;border-radius:24px;min-width:200px;border:0;background:#080610}QTabWidget::pane{border:0}''')
         for action in bar.actions():
             widget=bar.widgetForAction(action)
-            if isinstance(widget,QToolButton): widget.setIconSize(QSize(24,24)); widget.setFixedSize(34,36);widget.setAutoRaise(True);widget.setCursor(Qt.CursorShape.ArrowCursor)
+            if isinstance(widget,QToolButton): widget.setFixedSize(34,36);widget.setAutoRaise(True);widget.setCursor(Qt.CursorShape.ArrowCursor)
         self.setStyleSheet(self.styleSheet()+'''QTabBar::tab{min-width:155px;max-width:215px;padding:9px 17px;margin:3px 0;border:1px solid transparent;border-radius:14px;font-size:13px}QTabBar::tab:selected{border:1px solid #2b203d;border-radius:14px;background:#1b142a}QToolBar{spacing:12px;padding:3px 14px}QLineEdit{font-size:14px;padding:7px 12px;border:1px solid #151020;border-radius:19px}''')
         self.top_tabs.setFont(__import__('PySide6.QtGui',fromlist=['QFont']).QFont('Segoe UI',11))
         self.download_records=[]
@@ -235,6 +237,7 @@ class Browser(Features,QMainWindow):
         self.update_tab_style()
         self.updater=Updater(self)
         self.address_suggestions=AddressSuggestions(self)
+        QApplication.instance().installEventFilter(self)
         from downloads import Downloads
         self.download_panel=Downloads(self)
         self._session_timer=QTimer(self);self._session_timer.setSingleShot(True);self._session_timer.setInterval(600);self._session_timer.timeout.connect(self.save_session)
@@ -644,6 +647,7 @@ class Browser(Features,QMainWindow):
         if self.private:view.arguments.append('--private')
         if self.data['preferences'].get('builtin_blocker_removed',False):view.arguments.append('--skip-builtin')
         view.securityEvent.connect(lambda payload:self.native_security(view,payload))
+        view.contentClicked.connect(lambda:self.dismiss_address_focus() if self.current() is view else None)
         view.previous_view=old;view._pinned=getattr(old,'_pinned',False);view._muted=getattr(old,'_muted',False)
         if view._muted:view.send('mute','on')
         if not self.data['preferences'].get('adblock',True):view.arguments.append('--no-adblock')

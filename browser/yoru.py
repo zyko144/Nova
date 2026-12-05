@@ -2,12 +2,14 @@
 import json,math,os,re,time,sys,ctypes
 from pathlib import Path
 from urllib.parse import urlsplit,parse_qs
-from PySide6.QtCore import QObject,QTimer,QUrl,Qt
-from PySide6.QtGui import QAction,QColor,QFont,QPainter,QPainterPath,QLinearGradient
-from PySide6.QtWidgets import QDockWidget,QDialog,QScrollArea,QWidget,QVBoxLayout,QApplication,QLabel,QLineEdit,QPushButton,QHBoxLayout,QGraphicsDropShadowEffect
+from PySide6.QtCore import QObject,QTimer,QUrl,Qt,QPropertyAnimation,QEasingCurve
+from PySide6.QtGui import QAction,QColor,QFont,QPainter,QPainterPath,QLinearGradient,QPixmap
+from PySide6.QtNetwork import QNetworkAccessManager,QNetworkReply,QNetworkRequest
+from PySide6.QtWidgets import QDockWidget,QDialog,QScrollArea,QWidget,QVBoxLayout,QApplication,QLabel,QLineEdit,QPushButton,QHBoxLayout,QGraphicsDropShadowEffect,QGraphicsOpacityEffect
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWebEngineCore import QWebEnginePage,QWebEngineSettings
 from media_view import MediaView
+from motion import enabled as motion_enabled, fade_popup
 from yoru_platforms import media_url,same_media
 
 ORIGIN='https://yoru.sellup.workers.dev'
@@ -44,13 +46,23 @@ def episode_url(value):
     return None
 
 class GlassPanel(QWidget):
-    def __init__(self):
-        super().__init__();self.sweep=QTimer(self);self.sweep.setInterval(50);self.sweep.timeout.connect(self.update);self.sweep.start()
+    def __init__(self,browser):
+        super().__init__()
+        self.browser=browser
+        self.sweep=QTimer(self)
+        self.sweep.setInterval(40)
+        self.sweep.timeout.connect(self.update)
+    def showEvent(self,event):
+        if motion_enabled(self.browser):self.sweep.start()
+        super().showEvent(event)
+    def hideEvent(self,event):
+        self.sweep.stop()
+        super().hideEvent(event)
     def paintEvent(self,event):
         painter=QPainter(self);painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         path=QPainterPath();path.addRoundedRect(self.rect(),18,18);painter.setClipPath(path);painter.fillRect(self.rect(),QColor('#050505'))
-        phase=(1-math.cos(time.monotonic()*math.pi/4))/2
-        x=-self.width()+phase*self.width()*3;gradient=QLinearGradient(x,0,x+self.width(),self.height());gradient.setColorAt(0,QColor(255,25,60,0));gradient.setColorAt(.5,QColor(255,25,60,int(30*math.sin(math.pi*phase)**2)));gradient.setColorAt(1,QColor(255,25,60,0));painter.fillRect(self.rect(),gradient)
+        phase=(1-math.cos(time.monotonic()*math.pi/4))/2 if self.sweep.isActive() else .5
+        x=-self.width()+phase*self.width()*3;gradient=QLinearGradient(x,0,x+self.width(),self.height());gradient.setColorAt(0,QColor(255,25,60,0));gradient.setColorAt(.5,QColor(255,25,60,int(40*math.sin(math.pi*phase)**2)));gradient.setColorAt(1,QColor(255,25,60,0));painter.fillRect(self.rect(),gradient)
         painter.end()
 
 class SweepButton(QPushButton):
@@ -72,9 +84,8 @@ class Yoru(QObject):
         self.command_busy=False;self.command_started=0;self.sync_alert=False;self.issue_since=None;self.last_alert=0;self.sync_grace_until=0;self.good_samples=0;self.last_player_seen=time.monotonic();self.shared_episode=None;self.episode_pending=None;self.episode_retry_at=0;self.event_cursor=None;self.end_prompt_source=None;self.recovering=False;self.rtt_samples=[];self.pending_action=None;self.last_client_status=0;self.last_sample_data={};self.cinema_mode=False;self.connected_at=0
         self.timer=QTimer(self);self.timer.setInterval(150);self.timer.timeout.connect(self.tick)
         self.dock=QDockWidget('YORU · Ensemble',browser);self.dock.setObjectName('yoruDock');self.dock.setAllowedAreas(Qt.DockWidgetArea.RightDockWidgetArea);self.dock.setMinimumWidth(290);self.dock.setMaximumWidth(360)
-        panel=GlassPanel();panel.setFont(QFont('Segoe UI',10));panel.setObjectName('yoruPanel');layout=QVBoxLayout(panel);layout.setContentsMargins(15,13,15,14);layout.setSpacing(8)
-        logo=QLabel('▶  YORU');logo.setObjectName('yoruLogo');layout.addWidget(logo)
-        heading=QLabel('Votre cinéma, ensemble.');heading.setObjectName('yoruHeading');layout.addWidget(heading)
+        panel=GlassPanel(browser);panel.setFont(QFont('Segoe UI',10));panel.setObjectName('yoruPanel');layout=QVBoxLayout(panel);layout.setContentsMargins(17,16,17,18);layout.setSpacing(11)
+        logo=QLabel('YORU');logo.setObjectName('yoruLogo')
         self.status=QLabel('Rejoins ta soirée pour commencer.');self.status.setWordWrap(True);self.status.setAccessibleName('État de YORU');layout.addWidget(self.status)
         self.readers=QLabel('');self.readers.setTextFormat(Qt.TextFormat.PlainText);self.readers.setWordWrap(True);self.readers.setStyleSheet('color:#c2b8c8;font-size:12px;line-height:1.5');layout.addWidget(self.readers)
         self.diagnostic=QLabel('');self.diagnostic.setWordWrap(True);self.diagnostic.setStyleSheet('color:#f398ab;background:#11090e;border-radius:10px;padding:10px;font-size:12px');self.diagnostic.hide();layout.addWidget(self.diagnostic)
@@ -85,7 +96,7 @@ class Yoru(QObject):
         self.link=QLineEdit();self.link.setPlaceholderText('Colle ton lien YORU');self.link.setAccessibleName('Lien du salon YORU');links.addWidget(self.link)
         join=QPushButton('Rejoindre la soirée');join.clicked.connect(self.connect_room);links.addWidget(join);layout.addWidget(self.linkbox)
         self.attach_button=SweepButton('Synchroniser cet onglet');self.attach_button.setObjectName('primary');self.attach_button.clicked.connect(self.primary_action);self.attach_button.hide();layout.addWidget(self.attach_button)
-        self.next_hint=QLabel('Commence ici : crée ta soirée ou colle le lien de ton ami.');self.next_hint.setWordWrap(True);self.next_hint.setStyleSheet('background:#0d0b10;color:#bcb3c6;border:1px solid #32232d;border-radius:12px;padding:13px;font-size:12px');layout.addWidget(self.next_hint)
+        self.next_hint=QLabel();self.next_hint.setWordWrap(True);self.next_hint.setStyleSheet('background:#0d0b10;color:#d4c2cf;border:1px solid #32232d;border-radius:12px;padding:12px;font-size:12px');self.next_hint.hide();layout.addWidget(self.next_hint)
         help_button=QPushButton('Mes amis et invitations');help_button.clicked.connect(self.open_site);layout.addWidget(help_button)
         self.trailer_card=QWidget()
         self.trailer_layout=QVBoxLayout(self.trailer_card)
@@ -97,6 +108,7 @@ class Yoru(QObject):
         layout.addWidget(self.trailer_card)
         self.trailer_popup=None
         self.trailer_title=''
+        self.trailer_poster=''
         self.trailer_offered=set()
         self.trailer_key=None
         self.trailer_id=''
@@ -105,11 +117,28 @@ class Yoru(QObject):
         self.trailer_timer.start(500)
         layout.addStretch()
         self.leave_button=QPushButton('Quitter la soirée');self.leave_button.setObjectName('textButton');self.leave_button.clicked.connect(self.leave_room);self.leave_button.hide();layout.addWidget(self.leave_button)
-        note=QLabel('Les commandes restent dans Neociné.');note.setObjectName('muted');note.setWordWrap(True);layout.addWidget(note)
         panel.setStyleSheet("""QWidget#yoruPanel{background:#0d0d0f;color:#f5f5f5}QLabel{color:#ddd9df;background:transparent;font-size:14px}QLabel#yoruLogo{color:#ff3346;font-size:27px;font-weight:800}QLabel#yoruHeading{font-size:27px;font-weight:750;color:#f7f5f8}QLabel#muted{color:#8c8994;font-size:12px}QLabel#sectionLabel{font-size:11px;font-weight:600;color:#aaa3af;padding-top:12px}QPushButton{background:#1b191f;color:#e6e1ea;border:1px solid #3b343e;border-radius:9px;padding:11px;font-size:14px;font-weight:600}QPushButton:hover{background:#2b242e}QPushButton#primary{background:#ff2e40;border:0;color:white}QPushButton#primary:hover{background:#e82536}QPushButton#textButton{background:transparent;border:0;color:#a69cab;padding:6px}QLineEdit,QPlainTextEdit{background:#141217;color:#f7f1fa;border:1px solid #38313d;border-radius:9px;padding:11px;min-width:0;font-size:14px}QPlainTextEdit{font-size:13px}""")
-        close_row=QHBoxLayout();close_row.addStretch();close_button=QPushButton('×');close_button.setAccessibleName('Fermer le panneau YORU');close_button.setFixedSize(28,28);close_button.setStyleSheet('background:#080808;border:1px solid #49202a;border-radius:14px;color:#ff677f;padding:0;font-size:20px');close_button.clicked.connect(self.dock.hide);close_row.addWidget(close_button);layout.insertLayout(0,close_row)
-        heading.hide();note.hide()
+        close_row=QHBoxLayout()
+        close_row.addWidget(logo,1)
+        close_button=QPushButton('×')
+        close_button.setAccessibleName('Fermer le panneau YORU')
+        close_button.setToolTip('Fermer le panneau')
+        close_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        close_button.setFixedSize(32,32)
+        close_button.setStyleSheet('QPushButton{background:#1b1218;border:1px solid #42222e;border-radius:10px;color:#f4d8e0;padding:0;font-size:21px;font-weight:400} QPushButton:hover,QPushButton:focus{background:#411826;border-color:#ee5277;color:white} QPushButton:pressed{background:#601c31}')
+        close_button.clicked.connect(self.dock.hide)
+        close_row.addWidget(close_button)
+        layout.insertLayout(0,close_row)
         panel.setStyleSheet(panel.styleSheet()+"QWidget#yoruPanel{background:transparent;border:1px solid #3b1b24;border-radius:18px}QLabel#yoruLogo{font-size:23px}QLabel{font-size:13px}QPushButton{background:#171316;border:1px solid #3b2730;border-radius:10px;padding:10px;font-size:13px}QPushButton#primary{background:#e52a43;border:1px solid #ff657c;border-radius:10px}")
+        logo.setStyleSheet('font-size:27px;font-weight:900;color:#ff496b')
+        logo_opacity=QGraphicsOpacityEffect(logo)
+        logo_opacity.setOpacity(1)
+        logo.setGraphicsEffect(logo_opacity)
+        self.logo_intro=QPropertyAnimation(logo_opacity,b'opacity',logo)
+        self.logo_intro.setDuration(240)
+        self.logo_intro.setStartValue(.35)
+        self.logo_intro.setEndValue(1.0)
+        self.logo_intro.setEasingCurve(QEasingCurve.Type.OutCubic)
         wrapper=QWidget()
         wrapper.setStyleSheet('background:#09090b')
         wrap=QVBoxLayout(wrapper)
@@ -124,15 +153,18 @@ class Yoru(QObject):
         scroll.setStyleSheet('QScrollBar:vertical{background:#09090b;width:5px} QScrollBar::handle:vertical{background:#582538;border-radius:2px;min-height:20px} QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical{height:0}')
         self.dock.setTitleBarWidget(QWidget());self.dock.setWidget(scroll);browser.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea,self.dock)
         self.dock.setFeatures(QDockWidget.DockWidgetFeature.NoDockWidgetFeatures);self.dock.setFloating(False);self.dock.setMinimumWidth(276);self.dock.setMaximumWidth(310);self.dock.hide()
+        self.dock.visibilityChanged.connect(lambda shown:self.logo_intro.start() if shown and motion_enabled(browser) else None)
         action=QAction('YORU · Regarder ensemble',browser);action.setShortcut('Ctrl+Shift+Y');action.triggered.connect(self.show);browser.addAction(action);self.action=action;browser.bar.addAction(action)
         QTimer.singleShot(1800,self.offer_reconnect)
     def refresh_trailer(self):
         view=self.browser.current()
-        info=getattr(view,'trailer_info',None) or {}
+        info=getattr(view,'trailer_info',None)
+        if not isinstance(info,dict):info={}
         video_id=info.get('id','') if isinstance(view,MediaView) and info.get('url')==view.url().toString() else ''
         if not isinstance(video_id,str) or not re.fullmatch(r'[A-Za-z0-9_-]{11}',video_id):
             video_id=''
         key=(id(view),info.get('url'),video_id) if video_id else None
+        self.trailer_poster=info.get('poster','') if key else ''
         if key!=self.trailer_key:
             self.trailer_key=key
             self.trailer_id=video_id
@@ -144,9 +176,9 @@ class Yoru(QObject):
                 and not QApplication.activeModalWidget()):
             if len(self.trailer_offered)>=200:self.trailer_offered.clear()
             self.trailer_offered.add(key)
-            self.offer_trailer(info.get('title',''))
+            self.offer_trailer(self.trailer_title)
 
-    def trailer_dialog(self):
+    def trailer_dialog(self, *, invitation=False):
         popup=TrailerDialog(self.browser,Qt.WindowType.FramelessWindowHint|Qt.WindowType.Dialog)
         popup.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         popup.setWindowModality(Qt.WindowModality.WindowModal)
@@ -155,7 +187,7 @@ class Yoru(QObject):
         shade=QVBoxLayout(popup)
         shade.setContentsMargins(22,22,22,22)
         shade.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        card=GlassPanel()
+        card=GlassPanel(self.browser)
         card.setObjectName('trailerDialogCard')
         card.setStyleSheet("""
             QWidget#trailerDialogCard{border:1px solid #9a263d;border-radius:20px}
@@ -165,7 +197,11 @@ class Yoru(QObject):
             QPushButton#watchTrailer{background:#d5193a;border-color:#ff4562}
             QPushButton:hover{border-color:#ff607b}
         """)
-        card.setFixedWidth(min(860,max(320,self.browser.width()-80)))
+        if invitation:
+            size=min(416,max(260,min(self.browser.width(),self.browser.height())-44))
+            card.setFixedSize(size,size)
+        else:
+            card.setFixedWidth(min(860,max(320,self.browser.width()-80)))
         body=QVBoxLayout(card)
         body.setContentsMargins(24,22,24,24)
         shade.addWidget(card)
@@ -176,18 +212,29 @@ class Yoru(QObject):
         return popup,body
 
     def offer_trailer(self,title):
-        popup,body=self.trailer_dialog()
+        popup,body=self.trailer_dialog(invitation=True)
+        body.addStretch()
         heading=QLabel('Voir la bande-annonce ?')
         heading.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        heading.setStyleSheet('font-size:32px;font-weight:800')
+        heading.setWordWrap(True)
+        heading.setStyleSheet('font-size:28px;font-weight:800;color:#fff4f7')
         body.addWidget(heading)
-        if title:
-            caption=QLabel(str(title)[:120])
-            caption.setTextFormat(Qt.TextFormat.PlainText)
-            caption.setWordWrap(True)
-            caption.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            caption.setStyleSheet('color:#dfb8c2;font-size:16px')
-            body.addWidget(caption)
+        body.addSpacing(14)
+        film=QHBoxLayout()
+        film.setSpacing(16)
+        cover=QLabel('▶')
+        cover.setFixedSize(72,104)
+        cover.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        cover.setStyleSheet('color:#ff6583;background:#26111a;border:1px solid #562639;border-radius:9px')
+        film.addWidget(cover)
+        caption=QLabel(title or 'Bande-annonce')
+        caption.setTextFormat(Qt.TextFormat.PlainText)
+        caption.setWordWrap(True)
+        caption.setStyleSheet('color:#f0d7e0;font-size:17px;font-weight:650')
+        film.addWidget(caption,1)
+        body.addLayout(film)
+        self.load_trailer_cover(popup,cover)
+        body.addStretch()
         buttons=QHBoxLayout()
         later=QPushButton('Plus tard')
         later.clicked.connect(popup.reject)
@@ -198,15 +245,40 @@ class Yoru(QObject):
             popup.accept()
             self.play_trailer()
         accept.clicked.connect(watch)
-        buttons.addStretch()
         buttons.addWidget(later)
         buttons.addWidget(accept)
-        buttons.addStretch()
         body.addLayout(buttons)
         popup.open()
+        fade_popup(popup,self.browser)
+
+    def load_trailer_cover(self,popup,cover):
+        poster=self.trailer_poster
+        urls=[]
+        if isinstance(poster,str) and re.fullmatch(r'[A-Za-z0-9_-]{1,90}\.(?:jpg|jpeg|png|webp)',poster,re.I):
+            urls.append('https://image.tmdb.org/t/p/w185/'+poster)
+        if re.fullmatch(r'[A-Za-z0-9_-]{11}',self.trailer_id):
+            urls.append('https://i.ytimg.com/vi/'+self.trailer_id+'/mqdefault.jpg')
+        manager=QNetworkAccessManager(popup)
+        manager.setRedirectPolicy(QNetworkRequest.RedirectPolicy.ManualRedirectPolicy)
+        def fetch(index):
+            if index>=len(urls) or self.trailer_popup is not popup:return
+            request=QNetworkRequest(QUrl(urls[index]))
+            request.setTransferTimeout(4000)
+            reply=manager.get(request)
+            def loaded():
+                image=QPixmap()
+                ok=reply.error()==QNetworkReply.NetworkError.NoError and image.loadFromData(reply.readAll())
+                reply.deleteLater()
+                if self.trailer_popup is not popup:return
+                if ok:
+                    cover.setPixmap(image.scaled(cover.size(),Qt.AspectRatioMode.KeepAspectRatio,Qt.TransformationMode.SmoothTransformation))
+                else:
+                    fetch(index+1)
+            reply.finished.connect(loaded)
+        fetch(0)
 
     def play_trailer(self):
-        if not self.trailer_id or self.trailer_popup:return
+        if self.trailer_popup or not re.fullmatch(r'[A-Za-z0-9_-]{11}',self.trailer_id):return
         popup,body=self.trailer_dialog()
         header=QHBoxLayout()
         label=QLabel(self.trailer_title or 'Bande-annonce')
@@ -225,6 +297,8 @@ class Yoru(QObject):
         popup.finished.connect(lambda: player.setUrl(QUrl('about:blank')))
         player.settings().setAttribute(QWebEngineSettings.WebAttribute.FullScreenSupportEnabled,True)
         player.settings().setAttribute(QWebEngineSettings.WebAttribute.PlaybackRequiresUserGesture,False)
+        player.settings().setAttribute(QWebEngineSettings.WebAttribute.JavascriptCanOpenWindows,False)
+        player.settings().setAttribute(QWebEngineSettings.WebAttribute.LocalContentCanAccessFileUrls,False)
         def fullscreen(request):
             request.accept()
             if request.toggleOn():
@@ -241,6 +315,7 @@ class Yoru(QObject):
         player.setHtml('<meta name="referrer" content="strict-origin-when-cross-origin"><body style="margin:0;background:#000"><iframe title="Bande-annonce" style="border:0;width:100%;height:100vh" allow="autoplay; fullscreen; encrypted-media" allowfullscreen src="https://www.youtube-nocookie.com/embed/'+self.trailer_id+'?autoplay=1"></iframe></body>',QUrl(ORIGIN+'/'))
         body.addWidget(player)
         popup.open()
+        fade_popup(popup,self.browser)
     def last_room_path(self):
         if getattr(self.browser,'private',False) or not getattr(self.browser,'root',None):return None
         profile=re.sub(r'[^a-zA-Z0-9_-]','_',str(getattr(self.browser,'data',{}).get('active','default')))
@@ -407,7 +482,9 @@ class Yoru(QObject):
         self.apply_video('window.__novaYoruNoticeState?.('+json.dumps({'playing':bool(self.state.get('playing')) and not self.shared_sync_waiting()})+');')
         if not self.host and previous_episode is not None and self.shared_episode and not same_media(self.shared_episode,previous_episode):
             self.follow_episode(self.shared_episode)
-        if not self.sync_alert and not self.shared_sync_waiting():self.next_hint.setText('Ouvre le film dans Nova. Le lecteur sera relié automatiquement.' if not self.valid(self.video_view) else 'Utilise directement les commandes du film : pause, lecture et déplacement sont partagés.')
+        if not self.sync_alert and not self.shared_sync_waiting():
+            self.next_hint.setText('Ouvre le film dans Nova. Le lecteur sera relié automatiquement.' if not self.valid(self.video_view) else 'Utilise directement les commandes du film : pause, lecture et déplacement sont partagés.')
+            self.next_hint.setVisible(not self.cinema_mode)
         if not self.valid(self.video_view):self.status.setText(('Hôte' if self.host else 'Invité')+' connecté. Ouvrez le film puis liez son onglet.')
     def attach_current(self):
         view=self.browser.current()
@@ -506,7 +583,7 @@ class Yoru(QObject):
         self.attach_button.setText(label);self.attach_button.show();self.attach_button.setEnabled(not linked or self.host or sample.get('ready',0)<3 or self.sync_alert or bool(sample.get('blocked')))
     def set_cinema_mode(self,enabled):
         enabled=enabled and not self.sync_alert and not self.shared_sync_waiting()
-        self.cinema_mode=enabled;self.next_hint.setVisible(not enabled);self.readers.setVisible(not enabled)
+        self.cinema_mode=enabled;self.next_hint.setVisible(bool(self.state) and not enabled);self.readers.setVisible(not enabled)
         self.apply_video('window.__novaYoruCinema?.('+json.dumps({'playing':bool(enabled)})+');')
     def publish_client_status(self,force=False):
         now=time.monotonic()
@@ -654,4 +731,4 @@ class Yoru(QObject):
     def disconnect(self):
         self.timer.stop();self.detach_video();self.clear_sync_alert();self.shared_episode=None;self.episode_pending=None;self.event_cursor=None
         if self.valid(self.room_view):self.room_view._yoru_active=False
-        self.room_view=None;self.state=None;self.host=False;self.rtt_samples=[];self.last_sample_data={};self.linkbox.show();self.attach_button.hide();self.leave_button.hide();self.status.setText('Rejoins ta soirée pour commencer.');self.next_hint.setText('Crée ta soirée ou colle le lien de ton ami.')
+        self.room_view=None;self.state=None;self.host=False;self.rtt_samples=[];self.last_sample_data={};self.linkbox.show();self.attach_button.hide();self.leave_button.hide();self.status.setText('Rejoins ta soirée pour commencer.');self.next_hint.clear();self.next_hint.hide()
