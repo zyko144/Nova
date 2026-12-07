@@ -1,5 +1,5 @@
 from pathlib import Path
-from PySide6.QtCore import Qt,QSize,QRectF,QPoint
+from PySide6.QtCore import Qt,QSize,QRectF,QPoint,QPointF
 from PySide6.QtGui import QPainter,QColor,QPixmap,QIcon,QFont
 from PySide6.QtWidgets import (QDialog,QVBoxLayout,QHBoxLayout,QLabel,QPushButton,QLineEdit,
     QDialogButtonBox,QMessageBox as OriginalMessageBox,QTabBar,QToolButton,QGridLayout,QFrame)
@@ -8,21 +8,23 @@ ASSETS=Path(__file__).parent/'assets'
 CONTROL_NAMES=['back','forward','reload','home','star','download','extensions','profile','settings','vpn','plus','close','min','max','search','video','shield','menu']
 _icons={}
 _toolbar_atlas=None
-def generated_icon(name,size=24):
-    global _toolbar_atlas
+def generated_icon(name,size=24,private=False):
+    """Toolbar icons: Nova 4.5 line icons with a violet gradient stroke."""
     if name not in CONTROL_NAMES:return QIcon()
-    key=(name,size)
+    key=(name,size,private)
     if key not in _icons:
-        if _toolbar_atlas is None:_toolbar_atlas=QPixmap(str(ASSETS/'nova-toolbar.png'))
-        if _toolbar_atlas.isNull():return QIcon()
-        row,col=divmod(CONTROL_NAMES.index(name),5)
-        width,height=_toolbar_atlas.width()//5,_toolbar_atlas.height()//4
-        cell=_toolbar_atlas.copy(col*width,row*height,width,height)
+        from PySide6.QtSvg import QSvgRenderer
+        from PySide6.QtCore import QByteArray
+        from design import svg_icon,ICONS
+        symbol='shield' if name=='vpn' else name
+        if symbol not in ICONS:return QIcon()
+        gradient=('#f2f2f4','#c9c9cf','#9a9aa3') if private else True
+        renderer=QSvgRenderer(QByteArray(svg_icon(symbol,gradient=gradient,width=1.8).encode()))
         icon=QIcon()
         for density in (1,2):
-            pixmap=cell.scaled(size*density,size*density,Qt.AspectRatioMode.KeepAspectRatio,Qt.TransformationMode.SmoothTransformation)
-            pixmap.setDevicePixelRatio(density)
-            icon.addPixmap(pixmap)
+            pixmap=QPixmap(size*density,size*density);pixmap.fill(Qt.GlobalColor.transparent)
+            painter=QPainter(pixmap);painter.setRenderHint(QPainter.RenderHint.Antialiasing);renderer.render(painter);painter.end()
+            pixmap.setDevicePixelRatio(density);icon.addPixmap(pixmap)
         _icons[key]=icon
     return _icons[key]
 
@@ -115,6 +117,20 @@ class NovaTabBar(QTabBar):
     def __init__(self,parent=None):
         super().__init__(parent);self.setDrawBase(False);self.setIconSize(QSize(18,18));self.setMouseTracking(True)
         self.setStyleSheet('QTabBar{background:transparent;border:0}QTabBar::tab{height:42px;min-width:220px;padding:0 12px;margin:0;border:0;background:transparent}QTabBar QToolButton{background:transparent;border:0;border-radius:8px;padding:0}QTabBar QToolButton:hover{background:rgba(130,70,200,30)}')
+        self.hover_index=-1;self.browser=None;self._ticker=None
+    def attach(self,browser):
+        from glow import Ticker
+        self.browser=browser
+        def region():
+            index=self.currentIndex()
+            return QRectF(self.tabRect(index)) if index>=0 else QRectF()
+        self._ticker=Ticker(self,browser,interval=40,region=region)
+    def mouseMoveEvent(self,event):
+        index=self.tabAt(event.position().toPoint())
+        if index!=self.hover_index:self.hover_index=index;self.update()
+        super().mouseMoveEvent(event)
+    def leaveEvent(self,event):
+        self.hover_index=-1;self.update();super().leaveEvent(event)
     def available_width(self):return max(80,self.parentWidget().width()-294) if self.parentWidget() else 1000
     def tabSizeHint(self,index):
         view=self.tabData(index)
@@ -138,8 +154,10 @@ class NovaTabBar(QTabBar):
                 elif hasattr(view,'page'):
                     try:state='♪' if view.page().recentlyAudible() else ''
                     except RuntimeError:pass
-            if selected:
-                painter.setPen(Qt.PenStyle.NoPen);painter.setBrush(QColor('#242424' if getattr(self,'private_mode',False) else '#191224'));painter.drawRoundedRect(QRectF(rect).adjusted(0,9,0,-8),15,15)
+            pill=QRectF(rect).adjusted(2,9,-2,-8)
+            if selected:self.paint_selected(painter,pill)
+            elif i==self.hover_index:
+                painter.setPen(Qt.PenStyle.NoPen);painter.setBrush(QColor(255,255,255,12) if getattr(self,'private_mode',False) else QColor(150,90,230,26));painter.drawRoundedRect(pill,14,14)
             pinned=bool(view is not None and getattr(view,'_pinned',False));narrow=rect.width()<85
             close=self.tabButton(i,QTabBar.ButtonPosition.RightSide)
             if close:close.setVisible(not pinned and (not narrow or selected))
@@ -148,10 +166,30 @@ class NovaTabBar(QTabBar):
             if narrow:continue
             if state:
                 painter.setPen(QColor('#b68bdd'));painter.drawText(rect.adjusted(0,0,-33,0),Qt.AlignmentFlag.AlignVCenter|Qt.AlignmentFlag.AlignRight,state)
-            painter.setPen(QColor('#eeeeee' if selected else '#999999') if getattr(self,'private_mode',False) else QColor('#eee5fa' if selected else '#9488a7'))
+            painter.setPen(QColor('#eeeeee' if selected else '#999999') if getattr(self,'private_mode',False) else QColor('#eee5fa' if selected else '#a89bbf'))
             textRect=rect.adjusted(47 if getattr(self,'show_icons',True) else 17,0,-54 if state else -34,0)
             text=painter.fontMetrics().elidedText(self.tabText(i),Qt.TextElideMode.ElideRight,textRect.width())
-            painter.drawText(textRect,Qt.AlignmentFlag.AlignVCenter|Qt.AlignmentFlag.AlignLeft,text)
+            if selected and not getattr(self,'private_mode',False):
+                from glow import glowing_text,accent,lighter
+                glowing_text(painter,textRect,Qt.AlignmentFlag.AlignVCenter|Qt.AlignmentFlag.AlignLeft,text,QColor('#fbf6ff'),lighter(accent(self.browser),140),1.0,55)
+            else:painter.drawText(textRect,Qt.AlignmentFlag.AlignVCenter|Qt.AlignmentFlag.AlignLeft,text)
+    def paint_selected(self,painter,pill):
+        from glow import accent,tint,lighter,sweep_band,blob,phase
+        from PySide6.QtGui import QPainterPath,QLinearGradient,QPen
+        private=getattr(self,'private_mode',False);color=QColor('#9a9aa2') if private else accent(self.browser)
+        path=QPainterPath();path.addRoundedRect(pill,15,15)
+        fill=QLinearGradient(pill.topLeft(),pill.bottomLeft());fill.setColorAt(0,QColor('#2a2a2e' if private else '#24163a'));fill.setColorAt(1,QColor('#1e1e22' if private else '#170f26'))
+        painter.save();painter.fillPath(path,fill);painter.setClipPath(path)
+        moving=self._ticker is not None and self._ticker.timer.isActive()
+        t=phase(4.0) if moving else .3
+        sweep_band(painter,pill,color,t,alpha=40 if private else 70,width_ratio=.5)
+        blob(painter,pill.bottomLeft()+QPointF(pill.width()*t,0),pill.height()*1.1,color,30 if private else 60)
+        painter.setClipping(False)
+        painter.setPen(QPen(tint(lighter(color,130),70 if private else 105),1));painter.setBrush(Qt.BrushStyle.NoBrush);painter.drawPath(path)
+        line=QRectF(pill.left()+18,pill.bottom()-1.5,pill.width()-36,2)
+        grad=QLinearGradient(line.topLeft(),line.topRight());grad.setColorAt(0,tint(color,0));grad.setColorAt(.5,tint(lighter(color,150),230));grad.setColorAt(1,tint(color,0))
+        painter.fillRect(line,grad);blob(painter,line.center(),18,color,70 if not private else 30)
+        painter.restore()
 
 
 def neutral_style(style):

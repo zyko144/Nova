@@ -62,6 +62,20 @@ def build_home(template,shortcuts,data):
     from home_suggestions import decorate
     result=decorate(result,data)
     css+=':root{color-scheme:dark}'
+    glow=accent if re.fullmatch(r'#[0-9a-fA-F]{6}',str(accent)) else '#9338ff'
+    css+=(f'.backdrop:after{{content:"";position:absolute;inset:-20%;background:radial-gradient(40% 30% at 30% 60%,{glow}33,transparent 70%),radial-gradient(35% 25% at 70% 45%,{glow}26,transparent 70%);filter:blur(10px);pointer-events:none}}'
+          f'h1{{text-shadow:0 0 34px {glow}55}}'
+          f'form{{position:relative;transition:border-color .2s,box-shadow .25s}}form:focus-within{{border-color:{glow};box-shadow:0 0 0 1px {glow}88,0 0 38px {glow}55,inset 0 0 22px {glow}1f}}'
+          f'.tile{{position:relative;overflow:hidden;transition:border-color .18s,transform .18s,box-shadow .25s}}.tile:before{{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,{glow}40 50%,transparent 70%);transform:translateX(-120%)}}'
+          f'.links a:hover .tile{{box-shadow:0 8px 30px {glow}55,0 0 0 1px {glow}aa;transform:translateY(-4px)}}.links a:hover .tile:before{{transform:translateX(120%);transition:transform .7s ease}}'
+          f'.links a{{transition:color .2s}}.links a:hover{{color:#fff;text-shadow:0 0 14px {glow}}}')
+    if prefs.get('animations',True):
+        css+=('@keyframes novaAurora{0%{transform:translate3d(-6%,0,0) scale(1)}50%{transform:translate3d(6%,-3%,0) scale(1.08)}100%{transform:translate3d(-6%,0,0) scale(1)}}'
+              '@keyframes novaBreath{0%,100%{filter:drop-shadow(0 0 18px #7a14ff55)}50%{filter:drop-shadow(0 0 34px #a050ffaa)}}'
+              '@keyframes novaRise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}'
+              '.backdrop:after{animation:novaAurora 16s ease-in-out infinite}.logo{animation:novaBreath 5s ease-in-out infinite}'
+              'h1,p,form,.links{animation:novaRise .6s cubic-bezier(.2,.8,.2,1) both}p{animation-delay:.06s}form{animation-delay:.12s}.links{animation-delay:.2s}'
+              '@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}')
     result=re.sub(r'<a class="privacy".*?</a>','',result,flags=re.S)
     css+='.settings{left:auto;right:22px;bottom:22px;width:44px;height:44px;display:grid;place-items:center;padding:0;border-radius:13px}.settings:after{display:block;margin:0}.settings svg{display:none}'
     return result.replace('</style>',css+'</style>')

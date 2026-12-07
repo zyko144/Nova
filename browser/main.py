@@ -115,9 +115,10 @@ class NovaWebView(QWebEngineView):
         menu.exec(event.globalPos());menu.deleteLater()
 
 from features import Features
+from omnibox import Omnibox
 from security import upgrade_http,suspicious
 
-class Browser(Features,QMainWindow):
+class Browser(Omnibox,Features,QMainWindow):
     searchStatus=Signal(str)
     preferenceChanged=Signal(str,object)
     def __init__(self,private=False,isolated=False):
@@ -194,6 +195,7 @@ class Browser(Features,QMainWindow):
         self.top_tabs.currentChanged.connect(self.activate_tab)
         self.top_tabs.tabCloseRequested.connect(self.close_tab)
         self.top_tabs.tabMoved.connect(self.move_tab)
+        self.top_tabs.attach(self)
         row.addWidget(self.top_tabs)
         def button(name,callback,tip,width=42):
             btn=QToolButton(); btn.setAutoRaise(True); btn.setCursor(Qt.CursorShape.ArrowCursor);btn.setIcon(icon(name)); btn.setIconSize(QSize(22,22)); btn.setFixedSize(width,54); btn.setToolTip(tip); btn.clicked.connect(callback); return btn
@@ -206,22 +208,26 @@ class Browser(Features,QMainWindow):
         close=button('close',self.close,'Fermer',52); close.setObjectName('closeWindow'); row.addWidget(close)
         column.addWidget(self.titlebar)
         self.bar=bar=QToolBar('Navigation'); bar.setMovable(False); bar.setIconSize(QSize(22,22)); bar.setFixedHeight(58)
-        column.addWidget(bar); self.setMenuWidget(chrome); self.chrome=chrome
+        column.addWidget(bar)
+        from glow import GlowLine
+        self.chrome_glow=GlowLine(self,chrome);column.addWidget(self.chrome_glow)
+        self.setMenuWidget(chrome); self.chrome=chrome
         for name, callback, shortcut,tip in [('back', self.go_back, 'Alt+Left','Précédent'), ('forward', self.go_forward, 'Alt+Right','Suivant'), ('reload', lambda:self.current().reload(), 'Ctrl+R','Actualiser'), ('home', self.home, 'Alt+Home','Accueil')]:
             action = bar.addAction(icon(name),tip); action.triggered.connect(lambda checked=False, cb=callback:cb()); action.setShortcut(shortcut)
         self.address = QLineEdit(); self.address.setPlaceholderText('Rechercher ou entrer une adresse…')
         self._displayed_address = ''
-        self.address.setFixedHeight(38)
+        self.address.setFixedHeight(40);self.address.setObjectName('address')
         self.address.addAction(icon('search'),QLineEdit.ActionPosition.LeadingPosition)
+        self.setup_address_actions()
         self.address.returnPressed.connect(self.submit_address)
         bar.addWidget(self.address)
         from yoru import Yoru
         self.yoru=Yoru(self);self.yoru.action.setIcon(icon('video'))
-        for name,callback,tip in [('star',self.bookmark,'Ajouter aux favoris'),('download',self.downloads_menu,'Téléchargements'),('extensions',self.extensions_info,'Extensions'),('profile',self.open_account,'Compte Google'),('settings',self.open_settings,'Paramètres'),('menu',self.menu,'Menu Nova')]:
+        for name,callback,tip in [('download',self.downloads_menu,'Téléchargements'),('extensions',self.extensions_info,'Extensions'),('profile',self.open_account,'Compte Google'),('settings',self.open_settings,'Paramètres'),('menu',self.menu,'Menu Nova')]:
             action=bar.addAction(icon(name),tip);action.triggered.connect(callback)
             if name=='profile':self.profile_action=action
         self.sync_client.signedIn.connect(self.update_google_profile);self.sync_client.avatarChanged.connect(self.update_google_profile)
-        for key, callback in [('Ctrl+L', lambda:self.address.setFocus()), ('Ctrl+W', lambda:self.close_tab(self.tabs.currentIndex())), ('Ctrl+Tab', lambda:self.tabs.setCurrentIndex((self.tabs.currentIndex()+1)%self.tabs.count())), ('F11', self.toggle_browser_fullscreen)]:
+        for key, callback in [('Ctrl+=', lambda:self.zoom_by(.1)), ('Ctrl++', lambda:self.zoom_by(.1)), ('Ctrl+-', lambda:self.zoom_by(-.1)), ('Ctrl+0', self.reset_zoom), ('Ctrl+D', self.bookmark), ('Ctrl+L', lambda:self.address.setFocus()), ('Ctrl+W', lambda:self.close_tab(self.tabs.currentIndex())), ('Ctrl+Tab', lambda:self.tabs.setCurrentIndex((self.tabs.currentIndex()+1)%self.tabs.count())), ('F11', self.toggle_browser_fullscreen)]:
             action=QAction(self); action.setShortcut(QKeySequence(key)); action.triggered.connect(callback); self.addAction(action)
         self.setStyleSheet('''QMainWindow,QTabWidget::pane{background:#07060e;border:0}QToolBar{background:#100d1c;border:0;padding:10px;spacing:8px}QToolButton{color:#d4c4ff;background:transparent;border:0;border-radius:10px;padding:8px;font-size:22px}QToolButton:hover{background:#302047}QLineEdit{background:#080710;border:1px solid #292034;border-radius:21px;padding:12px 18px;color:#eee;font-size:15px;min-width:300px}QTabBar::tab{background:#0a0811;color:#a99dbf;padding:13px 26px;min-width:130px;max-width:220px}QTabBar::tab:selected{background:#20162f;color:#f5eeff;border-top:2px solid #9b46ff}QMenu{background:#171120;color:#eee;border:1px solid #4b3069}QMenu::item{padding:9px 25px}QMenu::item:selected{background:#4b2568}QStatusBar{background:#100d1c;color:#c5b4df}''')
         self.setStyleSheet(self.styleSheet()+'''QWidget#chrome,QWidget#titleBar{background:#080611}QToolBar{background:#100d1c;padding:4px 16px;spacing:16px;border-bottom:1px solid #21172e}QToolButton{padding:6px}QToolButton#closeWindow:hover{background:#b62b51}QTabBar::tab{background:transparent;min-width:170px;max-width:230px;padding:14px 20px;border:0;color:#b8abc9}QTabBar::tab:selected{background:#1a1429;border-top:0;border-top-left-radius:20px;border-top-right-radius:20px;color:#f8f1ff}QLineEdit{padding:10px 16px;border-radius:24px;min-width:200px;border:0;background:#080610}QTabWidget::pane{border:0}''')
@@ -445,7 +451,7 @@ class Browser(Features,QMainWindow):
         if getattr(self,'_applied_theme',None)==(black,accent):return
         self._applied_theme=(black,accent)
         bg='#030304' if black else '#080611';bar='#08080b' if black else '#100c19'
-        self.setStyleSheet(self._base_style+f'''QWidget#chrome,QWidget#titleBar{{background:{bg};border:0}}QToolBar{{background:{bar};border:0;padding:3px 14px;spacing:12px}}QToolButton{{background:transparent;border:0;padding:0;border-radius:9px}}QToolButton:hover{{background:rgba(132,76,185,23)}}QToolButton:pressed{{background:rgba(132,76,185,38)}}QToolButton#closeWindow:hover{{background:rgba(220,59,108,45)}}QTabBar{{background:transparent;border:0}}QTabBar::tab,QTabBar::tab:selected{{background:transparent;border:0;margin:0;padding:0 12px;height:42px;min-width:220px}}QMenu::item:selected{{background:{accent}44}}QLineEdit:focus{{border:1px solid {accent}}}''')
+        self.setStyleSheet(self._base_style+f'''QWidget#chrome,QWidget#titleBar{{background:{bg};border:0}}QToolBar{{background:{bar};border:0;padding:3px 14px;spacing:12px}}QToolButton{{background:transparent;border:0;padding:0;border-radius:9px}}QToolButton:hover{{background:rgba(132,76,185,23)}}QToolButton:pressed{{background:rgba(132,76,185,38)}}QToolButton#closeWindow:hover{{background:rgba(220,59,108,45)}}QTabBar{{background:transparent;border:0}}QTabBar::tab,QTabBar::tab:selected{{background:transparent;border:0;margin:0;padding:0 12px;height:42px;min-width:220px}}QMenu::item:selected{{background:{accent}44}}QLineEdit:focus{{border:1px solid {accent}}}QLineEdit#address{{background:#0c0915;border:1px solid #1d1530;border-radius:20px;padding:6px 12px;font-size:15px;color:#f3edff;selection-background-color:{accent}88}}QLineEdit#address:hover{{background:#0f0b1a}}QLineEdit#address:focus{{border:1px solid transparent;background:#100b1d}}QToolButton:hover{{background:rgba(150,90,230,34)}}''')
         self.top_tabs.setDrawBase(False)
     def set_theme(self,theme):
         self.data['preferences']['theme']=theme;self.save();self.apply_theme();self.refresh_home_tabs()
@@ -893,6 +899,7 @@ class Browser(Features,QMainWindow):
         back=isinstance(view,InternalPage) or (view.can_back or view.previous_view is not None if isinstance(view,MediaView) else view.history().canGoBack() if isinstance(view,QWebEngineView) else False)
         forward=(view.can_forward if isinstance(view,MediaView) else view.history().canGoForward() or getattr(view,'forward_media',None) is not None if isinstance(view,QWebEngineView) else False)
         self.bar.actions()[0].setEnabled(back);self.bar.actions()[1].setEnabled(forward)
+        self.refresh_address_actions()
     def loaded(self,view,ok):
         view._load_ok=bool(ok)
         if getattr(view,'_focus_new_tab',False):
@@ -908,6 +915,7 @@ class Browser(Features,QMainWindow):
         if not self.private and url.startswith(('https://','http://')) and not (self.search and url.startswith(self.search.base)):
             self.data['history']=([{'title':view.title(),'url':url}]+[entry for entry in self.data['history'] if entry.get('url')!=url])[:300];self.schedule_save()
         self.statusBar().showMessage('Prêt',2000)
+        if isinstance(view,QWebEngineView):self.detect_installable(view)
         if self.current() is view:
             self.sync()
             self.animate_page_arrival()
@@ -922,9 +930,13 @@ class Browser(Features,QMainWindow):
     def bookmark(self):
         url=self.current().url().toString()
         if not url.startswith(('http://','https://')): return
-        if not any(x['url']==url for x in self.data['bookmarks']):
+        if any(x['url']==url for x in self.data['bookmarks']):
+            self.data['bookmarks']=[x for x in self.data['bookmarks'] if x['url']!=url];self.save()
+            self.updater.notify('Favori retiré',self.current().title() or url,symbol='star')
+        else:
             self.data['bookmarks'].append({'title':self.current().title(),'url':url}); self.save()
-        self.statusBar().showMessage('Favori enregistré',3000)
+            self.updater.notify('Ajouté aux favoris',self.current().title() or url,symbol='star')
+        self.refresh_address_actions()
     def download(self,item):
         if self._private_locked:item.cancel();return
         path,_=QFileDialog.getSaveFileName(self,'Enregistrer le téléchargement',str(Path.home()/'Downloads'/Path(item.downloadFileName()).name))

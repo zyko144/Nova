@@ -48,6 +48,52 @@ ICONS = {
 def svg_icon(name,color='#c6b9ed'):
     return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{color}" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">{ICONS[name]}</svg>'
 
+# Nova 4.5 icon set: rounded 24px line icons, drawn for Nova.
+ICONS.update({
+ 'back':'<path d="M19 12H5.5"/><path d="m11 5.5-6.5 6.5 6.5 6.5"/>',
+ 'forward':'<path d="M5 12h13.5"/><path d="m13 5.5 6.5 6.5-6.5 6.5"/>',
+ 'reload':'<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4.2h-4.2"/>',
+ 'home':'<path d="M4 10.5 12 4l8 6.5"/><path d="M6 9v9.5a1.5 1.5 0 0 0 1.5 1.5H10v-5.5h4V20h2.5a1.5 1.5 0 0 0 1.5-1.5V9"/>',
+ 'star':'<path d="m12 3.6 2.55 5.17 5.7.83-4.12 4.02.97 5.68L12 16.6l-5.1 2.7.97-5.68L3.75 9.6l5.7-.83Z"/>',
+ 'download':'<path d="M12 4v11"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/><path d="M5 19.5h14"/>',
+ 'extensions':'<path d="M10 4.5a2 2 0 0 1 4 0V6h3.5A1.5 1.5 0 0 1 19 7.5V11h-1.5a2 2 0 0 0 0 4H19v3.5a1.5 1.5 0 0 1-1.5 1.5H14v-1.5a2 2 0 0 0-4 0V20H6.5A1.5 1.5 0 0 1 5 18.5V15h1.5a2 2 0 0 0 0-4H5V7.5A1.5 1.5 0 0 1 6.5 6H10Z"/>',
+ 'profile':'<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="10" r="3"/><path d="M6.8 18.2c1.2-2 3-3 5.2-3s4 1 5.2 3"/>',
+ 'settings':'<path d="M12 3.2 13.6 5l2.4-.3.8 2.3 2.2 1-.6 2.4L20 12l-1.6 1.6.6 2.4-2.2 1-.8 2.3-2.4-.3L12 20.8 10.4 19l-2.4.3-.8-2.3-2.2-1 .6-2.4L4 12l1.6-1.6L5 8l2.2-1 .8-2.3 2.4.3Z"/><circle cx="12" cy="12" r="3.2"/>',
+ 'menu':'<path d="M4.5 7h15M4.5 12h15M4.5 17h15"/>',
+ 'plus':'<path d="M12 5v14M5 12h14"/>',
+ 'close':'<path d="m6.5 6.5 11 11M17.5 6.5l-11 11"/>',
+ 'min':'<path d="M6 12h12"/>',
+ 'max':'<rect x="5.5" y="5.5" width="13" height="13" rx="2.5"/>',
+ 'search':'<circle cx="10.8" cy="10.8" r="6.3"/><path d="m15.5 15.5 4.5 4.5"/>',
+ 'video':'<rect x="3.5" y="5.5" width="17" height="13" rx="3.5"/><path d="m10.3 9.3 4.6 2.7-4.6 2.7Z"/>',
+ 'shield':'<path d="M12 3.2 5 6v5.6c0 4.3 3 7.4 7 9.2 4-1.8 7-4.9 7-9.2V6Z"/><path d="m9 12 2.2 2.2L15.2 10"/>',
+ 'tabs':'<rect x="3.5" y="7" width="13" height="12.5" rx="2.5"/><path d="M7.5 4.5h10.5A2.5 2.5 0 0 1 20.5 7v10"/>',
+ 'history':'<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v4h4"/><path d="M12 8v4.3l3 1.8"/>',
+ 'info':'<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5"/><path d="M12 7.6v.1"/>',
+ 'performance':'<path d="M13.2 3.5 5.5 13.5h6l-.9 7 7.9-10.2h-6.1Z"/>',
+ 'palette':'<path d="M12 3.5a8.5 8.5 0 0 0 0 17c1.2 0 1.8-.8 1.8-1.7 0-1.3-1.1-1.6-1.1-2.7 0-.9.7-1.6 1.6-1.6h2.2a4 4 0 0 0 4-4C20.5 6.8 16.7 3.5 12 3.5Z"/><circle cx="7.8" cy="11" r="1.1"/><circle cx="10.2" cy="7.4" r="1.1"/><circle cx="14.6" cy="7.6" r="1.1"/>',
+ 'key':'<circle cx="8" cy="15.5" r="4"/><path d="m10.9 12.6 8.6-8.6"/><path d="m16.5 7 2.5 2.5"/><path d="m14.5 9 1.8 1.8"/>',
+ 'install':'<rect x="3.5" y="4.5" width="17" height="12" rx="2.5"/><path d="M12 7.5v5.5"/><path d="m9.5 10.5 2.5 2.5 2.5-2.5"/><path d="M8.5 20h7"/>',
+ 'installed':'<rect x="3.5" y="4.5" width="17" height="12" rx="2.5"/><path d="m9 10.6 2.2 2.2 4-4"/><path d="M8.5 20h7"/>',
+ 'zoom':'<circle cx="10.8" cy="10.8" r="6.3"/><path d="m15.5 15.5 4.5 4.5M8.3 10.8h5M10.8 8.3v5"/>',
+ 'link':'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+ 'bell':'<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15Z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/>',
+ 'sparkle':'<path d="M12 3.5c.6 4.2 2.3 5.9 6.5 6.5-4.2.6-5.9 2.3-6.5 6.5-.6-4.2-2.3-5.9-6.5-6.5 4.2-.6 5.9-2.3 6.5-6.5Z"/><path d="M18.5 15.5c.3 1.8 1 2.5 2.8 2.8-1.8.3-2.5 1-2.8 2.8-.3-1.8-1-2.5-2.8-2.8 1.8-.3 2.5-1 2.8-2.8Z"/>',
+ 'lock':'<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/><path d="M12 14.5v2"/>',
+ 'trash':'<path d="M4.5 7h15"/><path d="M9.5 4h5"/><path d="M6.5 7l.8 11.6A1.5 1.5 0 0 0 8.8 20h6.4a1.5 1.5 0 0 0 1.5-1.4L17.5 7"/><path d="M10.2 10.5v6M13.8 10.5v6"/>',
+})
+
+GRADIENT_STOPS=('#efe4ff','#c49bff','#8f5cf0')
+
+def svg_icon(name,color='#c6b9ed',gradient=False,width=1.75):
+    stroke=color
+    defs=''
+    if gradient:
+        a,b,c=gradient if isinstance(gradient,tuple) else GRADIENT_STOPS
+        defs=f'<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="{a}"/><stop offset=".55" stop-color="{b}"/><stop offset="1" stop-color="{c}"/></linearGradient></defs>'
+        stroke='url(#g)'
+    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{stroke}" stroke-width="{width}" stroke-linecap="round" stroke-linejoin="round">{defs}{ICONS[name]}</svg>'
+
 BACKGROUND = '''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1672 830" preserveAspectRatio="none"><defs>
 <linearGradient id="r" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#05030c"/><stop offset=".65" stop-color="#160a41"/><stop offset=".86" stop-color="#7925ff"/><stop offset="1" stop-color="#100924"/></linearGradient>
 <linearGradient id="l" x1=".5" y1="0" x2=".5" y2="1"><stop stop-color="#090511"/><stop offset=".7" stop-color="#200c59"/><stop offset=".85" stop-color="#a63cff"/><stop offset="1" stop-color="#080410"/></linearGradient>

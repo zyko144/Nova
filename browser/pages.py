@@ -17,7 +17,7 @@ def text(value,style=None):
     return label
 
 def card(title,subtitle=''):
-    frame=QFrame();frame.setObjectName('card');layout=QVBoxLayout(frame);layout.setContentsMargins(20,18,20,18);layout.setSpacing(12)
+    frame=QFrame();frame.setObjectName('card');layout=QVBoxLayout(frame);layout.setContentsMargins(24,22,24,22);layout.setSpacing(14)
     layout.addWidget(text(title,'cardTitle'))
     if subtitle:layout.addWidget(text(subtitle))
     return frame,layout
@@ -30,7 +30,7 @@ def action(layout,label,callback,primary=False):
 
 def setting_action(layout,title,description,button_text,callback,primary=False):
     row=QHBoxLayout();row.setSpacing(24)
-    labels=QVBoxLayout();labels.setSpacing(5);labels.addWidget(text(title,'rowTitle'));labels.addWidget(text(description));row.addLayout(labels,1)
+    labels=QVBoxLayout();labels.setSpacing(5);labels.addWidget(text(title,'rowTitle'));labels.addWidget(text(description,'rowHint'));row.addLayout(labels,1)
     button=QPushButton(button_text);button.setMinimumWidth(130);button.setMaximumWidth(220)
     if primary:button.setObjectName('primary')
     button.clicked.connect(callback);row.addWidget(button,0,Qt.AlignmentFlag.AlignVCenter)
@@ -38,16 +38,16 @@ def setting_action(layout,title,description,button_text,callback,primary=False):
 
 def section(layout,title,description=''):
     block=QWidget();content=QVBoxLayout(block);content.setContentsMargins(0,0,0,0);content.setSpacing(10)
-    label=text(title,'sectionTitle');label.setStyleSheet('font-size:17px;font-weight:600;color:#e4e4e8;padding-top:4px');content.addWidget(label)
+    label=text(title,'sectionTitle');label.setStyleSheet('font-size:19px;font-weight:600;color:#f6f0ff;padding-top:6px');content.addWidget(label)
     if description:
-        hint=text(description);hint.setStyleSheet('font-size:12px;color:#96969f');content.addWidget(hint)
+        hint=text(description);hint.setStyleSheet('font-size:13px;color:#a79cb8');content.addWidget(hint)
     frame=QFrame();frame.setObjectName('settingGroup');rows=QVBoxLayout(frame);rows.setContentsMargins(0,0,0,0);rows.setSpacing(0);content.addWidget(frame);layout.addWidget(block);return rows
 
 def preference_row(layout,title,description,control):
     control.setAccessibleName(title);control.setAccessibleDescription(description)
-    row=QWidget();row.setObjectName('preferenceRow');h=QHBoxLayout(row);h.setContentsMargins(16,13,16,13);h.setSpacing(22);labels=QVBoxLayout();labels.setSpacing(4);name=text(title);name.setStyleSheet('color:#e1e1e6;font-size:13px;font-weight:500');labels.addWidget(name)
+    row=QWidget();row.setObjectName('preferenceRow');h=QHBoxLayout(row);h.setContentsMargins(20,15,20,15);h.setSpacing(22);labels=QVBoxLayout();labels.setSpacing(4);name=text(title);name.setObjectName('rowName');name.setStyleSheet('color:#f1ebfa;font-size:15px;font-weight:500');labels.addWidget(name)
     if description:
-        hint=text(description);hint.setStyleSheet('color:#9797a1;font-size:12px');labels.addWidget(hint)
+        hint=text(description);hint.setObjectName('rowHint');hint.setStyleSheet('color:#a79cb8;font-size:13px');labels.addWidget(hint)
     h.addLayout(labels,1);h.addWidget(control,0,Qt.AlignmentFlag.AlignVCenter);layout.addWidget(row);return row
 
 def connect_owned(signal,callback,owner):
@@ -83,13 +83,49 @@ class InternalPage(QWidget):
     def reload(self):pass
 
 class Toggle(QCheckBox):
-    def sizeHint(self):return QSize(340,32)
+    """Glowing switch with an animated knob."""
+    def __init__(self,*args):
+        super().__init__(*args)
+        from PySide6.QtCore import QVariantAnimation,QEasingCurve
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._pos=1.0 if self.isChecked() else 0.0
+        self._anim=QVariantAnimation(self);self._anim.setDuration(180);self._anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self._anim.valueChanged.connect(self._moved);self.toggled.connect(self._animate)
+    def _moved(self,value):self._pos=float(value);self.update()
+    def _animate(self,checked):
+        from glow import animated,find_browser
+        target=1.0 if checked else 0.0
+        if not animated(find_browser(self)) or not self.isVisible():self._anim.stop();self._pos=target;self.update();return
+        self._anim.stop();self._anim.setStartValue(self._pos);self._anim.setEndValue(target);self._anim.start()
+    def setChecked(self,value):
+        super().setChecked(value)
+        if self._anim.state()!=self._anim.State.Running:self._pos=1.0 if self.isChecked() else 0.0;self.update()
+    def sizeHint(self):return QSize(340,34) if self.text() else QSize(48,28)
     def paintEvent(self,event):
-        painter=QPainter(self);painter.setOpacity(1 if self.isEnabled() else .4);painter.setRenderHint(QPainter.RenderHint.Antialiasing);painter.setFont(QFont('Segoe UI',10));painter.setPen(QColor('#ccccd1'))
-        painter.drawText(self.rect().adjusted(0,0,-58,0),Qt.AlignmentFlag.AlignVCenter|Qt.AlignmentFlag.AlignLeft,self.text())
-        x=self.width()-40;y=(self.height()-20)/2
-        painter.setPen(Qt.PenStyle.NoPen);painter.setBrush(QColor(('#b8b8bd' if getattr(self.window(),'private',False) else '#9271d7') if self.isChecked() else '#3a3a40'));painter.drawRoundedRect(QRectF(x,y,38,20),10,10)
-        painter.setBrush(QColor('#f4f4f5' if self.isChecked() else '#b5b5bc'));painter.drawEllipse(QRectF(x+(20 if self.isChecked() else 3),y+3,14,14))
+        from glow import accent,tint,lighter,find_browser,blob
+        from PySide6.QtCore import QPointF
+        from PySide6.QtGui import QLinearGradient,QPen
+        browser=find_browser(self);private=getattr(browser,'private',False) or getattr(self.window(),'private',False)
+        color=QColor('#b8b8bd') if private else accent(browser)
+        painter=QPainter(self);painter.setOpacity(1 if self.isEnabled() else .4);painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        if self.text():
+            font=QFont('Segoe UI');font.setPixelSize(15);painter.setFont(font);painter.setPen(QColor('#e9e2f4'))
+            painter.drawText(self.rect().adjusted(0,0,-64,0),Qt.AlignmentFlag.AlignVCenter|Qt.AlignmentFlag.AlignLeft,self.text())
+        w,h=44.0,24.0;x=self.width()-w-2;y=(self.height()-h)/2;p=self._pos
+        track=QRectF(x,y,w,h)
+        off=QColor('#2c2738' if not private else '#3a3a40')
+        on=QLinearGradient(track.topLeft(),track.topRight());on.setColorAt(0,color);on.setColorAt(1,lighter(color,135))
+        painter.setPen(Qt.PenStyle.NoPen);painter.setBrush(off);painter.drawRoundedRect(track,h/2,h/2)
+        if p>0:
+            painter.setOpacity((1 if self.isEnabled() else .4)*p);painter.setBrush(on);painter.drawRoundedRect(track,h/2,h/2)
+            painter.setOpacity(1 if self.isEnabled() else .4)
+            if not private:
+                painter.setPen(QPen(tint(color,int(70*p)),3));painter.setBrush(Qt.BrushStyle.NoBrush);painter.drawRoundedRect(track.adjusted(-1,-1,1,1),h/2+1,h/2+1);painter.setPen(Qt.PenStyle.NoPen)
+        knob=QPointF(x+12+(w-24)*p,y+h/2)
+        if p>.5 and not private:blob(painter,knob,14,color,90)
+        painter.setBrush(QColor('#ffffff') if p>.5 else QColor('#bdb6cb'));painter.drawEllipse(knob,8.5,8.5)
+        if self.hasFocus():
+            painter.setPen(QPen(tint(lighter(color,150),160),1.2));painter.setBrush(Qt.BrushStyle.NoBrush);painter.drawRoundedRect(track.adjusted(-3,-3,3,3),h/2+3,h/2+3)
     def hitButton(self,pos):return self.rect().contains(pos)
 
 class SyncClient(QWidget):
@@ -263,30 +299,40 @@ class AccountPage(InternalPage):
         else:self.avatar.setText('');self.avatar.setPixmap(client.avatar.scaled(56,56,Qt.AspectRatioMode.KeepAspectRatio,Qt.TransformationMode.SmoothTransformation))
 
 class SettingsPage(InternalPage):
-    sections=[('Apparence','settings'),('Onglets','tabs'),('Confidentialité','vpn'),('VPN','vpn'),('Téléchargements','download'),('Extensions et publicités','extensions'),('Recherche','search'),('Performances','performance'),('Compte et démarrage','profile'),('À propos','info'),('Identifiants et saisie','profile')]
+    sections=[('Apparence','palette'),('Onglets','tabs'),('Confidentialité','shield'),('VPN','shield'),('Téléchargements','download'),('Extensions et publicités','extensions'),('Recherche','search'),('Performances','performance'),('Compte et démarrage','profile'),('À propos','info'),('Identifiants et saisie','key')]
     def __init__(self,browser):
         super().__init__('settings','Paramètres',browser)
         self.setStyleSheet(self.styleSheet()+SETTINGS_STYLE)
         root=QHBoxLayout(self);root.setContentsMargins(0,0,0,0);root.setSpacing(0)
-        sidebar=QFrame();sidebar.setObjectName('sidebar');sidebar.setFixedWidth(245);side=QVBoxLayout(sidebar);side.setContentsMargins(18,22,18,20)
-        brand=QHBoxLayout();logo=QLabel();logo.setPixmap(browser.windowIcon().pixmap(52,52));brand.addWidget(logo);brand.addWidget(text('Nova','brand'));side.addLayout(brand);side.addSpacing(20)
-        self.nav=QListWidget();self.nav.setIconSize(QSize(22,22))
+        sidebar=QFrame();sidebar.setObjectName('sidebar');sidebar.setFixedWidth(270);side=QVBoxLayout(sidebar);side.setContentsMargins(0,24,0,20);side.setSpacing(0)
+        brand=QHBoxLayout();brand.setContentsMargins(22,0,18,0);brand.setSpacing(12);logo=QLabel();logo.setPixmap(browser.windowIcon().pixmap(44,44));brand.addWidget(logo)
+        names=QVBoxLayout();names.setSpacing(0);names.addWidget(text('Nova','brand'));names.addWidget(text('Paramètres','brandSub'));brand.addLayout(names,1);side.addLayout(brand);side.addSpacing(26)
+        self.nav=QListWidget();self.nav.setIconSize(QSize(22,22));self.nav.setFrameShape(QFrame.Shape.NoFrame);self.nav.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         from menus import menu_icon
+        from glow import GlowNavDelegate
+        private=getattr(browser,'private',False)
         for name,ico in self.sections:
-            item=QListWidgetItem(menu_icon('shield' if ico=='vpn' else ico),'Compte Google' if name=='Compte et synchronisation' else name);item.setToolTip(name);item.setSizeHint(QSize(200,36));self.nav.addItem(item)
+            item=QListWidgetItem(menu_icon(ico,22,'#cfcfd4' if private else '#cdb4f6'),'Compte Google' if name=='Compte et synchronisation' else name);item.setToolTip(name);item.setSizeHint(QSize(240,GlowNavDelegate.ROW));self.nav.addItem(item)
         self.nav.item(3).setHidden(True)
-        self.nav.setStyleSheet('QListWidget{padding:0;border:0;background:transparent}QListWidget::item{margin:3px 6px 3px 1px;padding:6px 9px;border:1px solid transparent;border-radius:10px}QListWidget::item:selected{background:#241337;border:1px solid #7340a3;color:#eee5f7}')
-        side.addWidget(self.nav);side.addWidget(text('Nova · Version de développement'));root.addWidget(sidebar)
-        content=QWidget();self.content=content;content.setFixedWidth(min(1020,max(0,browser.width()-245)));col=QVBoxLayout(content);col.setContentsMargins(30,26,30,25);col.setSpacing(20)
-        header=QHBoxLayout();titles=QVBoxLayout();titleLabel=text('Paramètres','pageTitle');titleLabel.setMinimumWidth(260);titles.addWidget(titleLabel);titles.addWidget(text('Personnalisez votre navigateur.'));header.addLayout(titles);header.addStretch()
-        search=QLineEdit();search.setPlaceholderText('Rechercher un réglage…');search.setMaximumWidth(290);search.setMinimumWidth(160);header.addWidget(search);col.addLayout(header)
+        self.nav.setStyleSheet('QListWidget{padding:0;margin:0;border:0;background:transparent;outline:0}QListWidget::item{margin:0;padding:0;border:0;background:transparent}')
+        self.nav_delegate=GlowNavDelegate(self.nav,browser);self.nav.setItemDelegate(self.nav_delegate)
+        side.addWidget(self.nav,1);footer=text('Nova '+VERSION,'sideFooter');footer.setContentsMargins(22,10,18,0);side.addWidget(footer);root.addWidget(sidebar)
+        content=QWidget();self.content=content;content.setFixedWidth(min(1060,max(0,browser.width()-270)));col=QVBoxLayout(content);col.setContentsMargins(40,28,36,25);col.setSpacing(22)
+        from glow import GlowTitle
+        header=QHBoxLayout();titles=QVBoxLayout();titles.setSpacing(2);titleLabel=GlowTitle('Paramètres',browser,32);titleLabel.setMinimumWidth(260);titles.addWidget(titleLabel);subtitle=text('Personnalisez votre navigateur.','pageSubtitle');titles.addWidget(subtitle);header.addLayout(titles);header.addStretch()
+        search=QLineEdit();search.setObjectName('settingsSearch');search.setPlaceholderText('Rechercher un réglage…');search.setMaximumWidth(320);search.setMinimumWidth(180);search.setFixedHeight(42)
+        from menus import menu_icon as _mi
+        search.addAction(_mi('search',18,'#bfaee0'),QLineEdit.ActionPosition.LeadingPosition);search.setClearButtonEnabled(True);header.addWidget(search,0,Qt.AlignmentFlag.AlignTop);col.addLayout(header)
         self.stack=QStackedWidget();col.addWidget(self.stack);root.addWidget(content);root.addStretch(1)
         from motion import SectionFade
         self.section_fade=SectionFade(self.stack)
         for index,(name,_) in enumerate(self.sections):
             scroll=QScrollArea();scroll.setWidgetResizable(True);body=QWidget();body.setObjectName('settingsBody');body.setStyleSheet('QWidget#settingsBody{background:transparent}');layout=QVBoxLayout(body);layout.setContentsMargins(0,0,4,0);layout.setSpacing(16 if index==2 else 22)
             self.build_section(index,layout);layout.addStretch();scroll.setWidget(body);self.stack.addWidget(scroll)
-        self.nav.currentRowChanged.connect(lambda i:titleLabel.setText(self.sections[i][0]) if 0<=i<len(self.sections) else None)
+        from glow import CardGlow
+        for frame in self.findChildren(QFrame):
+            if frame.objectName() in ('card','settingGroup'):CardGlow(frame,browser)
+        self.nav.currentRowChanged.connect(lambda i:(titleLabel.setText(self.sections[i][0]),titleLabel.updateGeometry()) if 0<=i<len(self.sections) else None)
         self.nav.currentRowChanged.connect(self.stack.setCurrentIndex);self.nav.setCurrentRow(0)
         self.stack.currentChanged.connect(self.animate_section)
         search.textChanged.connect(lambda value:self.filter(value))
@@ -304,7 +350,7 @@ class SettingsPage(InternalPage):
         if first is not None:self.nav.setCurrentRow(first)
     def resizeEvent(self,event):
         super().resizeEvent(event)
-        if hasattr(self,'content'):self.content.setFixedWidth(min(1020,max(0,self.width()-245)))
+        if hasattr(self,'content'):self.content.setFixedWidth(min(1060,max(0,self.width()-270)))
         if hasattr(self,'appearance_preview'):self.appearance_preview.setVisible(self.width()>=1050)
     def toggle(self,layout,label,key,default=False,callback=None):
         button=Toggle(label);button.setFixedHeight(33);layout.addWidget(button);return bind_preference(self.browser,button,key,default,callback)
@@ -417,4 +463,4 @@ class SettingsPage(InternalPage):
             c.addWidget(text('Vérification au démarrage, au retour dans Nova et toutes les 5 minutes. Notification dès qu’une nouvelle version est détectée.'))
 
 
-SETTINGS_STYLE="""QWidget#novaPage{background:#101012}QFrame#sidebar{background:#131315;border-right:1px solid #29292e}QFrame#card{background:#18181c;border:1px solid #303035;border-radius:10px}QFrame#settingGroup{background:#19191d;border:1px solid #303035;border-radius:10px}QWidget#preferenceRow{background:transparent;border-bottom:1px solid #2a2a30}QLabel{color:#aaaab5}QLabel#pageTitle{color:#eeeeef;font-size:24px}QLabel#cardTitle{color:#e4e4e8;font-size:16px}QLineEdit,QComboBox{background:#18181c;color:#dddde3;border:1px solid #34343a;border-radius:8px}QPushButton{background:#242429;color:#dddddf;border:1px solid #42424a;border-radius:7px;padding:7px 12px;font-size:12px}QPushButton:hover{background:#303036;border-color:#666673}QPushButton#primary{background:#7956bd;border:0}QPushButton:disabled{color:#6c6c77;background:#1d1d21;border-color:#2d2d33}QScrollBar::handle:vertical{background:#42424b;border-radius:3px}"""
+SETTINGS_STYLE="""QWidget#novaPage{background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #0c0913,stop:.6 #0a0810,stop:1 #100a1a)}QFrame#sidebar{background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #120c1e,stop:1 #0b0812);border-right:1px solid #24183a}QFrame#card{background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #171024,stop:1 #120d1c);border:1px solid #2c2042;border-radius:17px}QFrame#settingGroup{background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #161022,stop:1 #110c1b);border:1px solid #2c2042;border-radius:17px}QWidget#preferenceRow{background:transparent;border-bottom:1px solid #241b35}QWidget#preferenceRow:hover{background:rgba(150,90,230,16)}QLabel{color:#b9adcb;font-size:14px}QLabel#brand{color:#fbf6ff;font-size:19px;font-weight:600}QLabel#brandSub{color:#a28fc4;font-size:12px}QLabel#sideFooter{color:#7d7092;font-size:12px}QLabel#pageSubtitle{color:#a99dbd;font-size:15px}QLabel#cardTitle{color:#f6f0ff;font-size:19px;font-weight:600}QLabel#rowTitle{color:#f1ebfa;font-size:15px;font-weight:500}QLabel#rowHint{color:#a79cb8;font-size:13px}QLineEdit,QComboBox{background:#100b1a;color:#ece4f8;border:1px solid #33244a;border-radius:10px;padding:9px 12px;font-size:14px}QLineEdit:focus,QComboBox:focus{border-color:#9b6cf0}QLineEdit#settingsSearch{border-radius:21px;padding-left:8px;background:#130d20}QComboBox::drop-down{border:0;width:26px}QComboBox QAbstractItemView{background:#160f24;color:#eee;border:1px solid #3a2858;selection-background-color:#3d2463;outline:0}QPushButton{background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #2a1c3f,stop:1 #20152f);color:#efe7fa;border:1px solid #45306a;border-radius:10px;padding:9px 16px;font-size:13px}QPushButton:hover{background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #3a2658,stop:1 #2b1c42);border-color:#9b6cf0}QPushButton:pressed{background:#1b1229}QPushButton#primary{background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #7c3dff,stop:1 #a15cff);color:white;border:0;font-weight:600}QPushButton#primary:hover{background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #8d52ff,stop:1 #b679ff)}QPushButton#theme{font-size:14px;border-radius:14px}QPushButton#theme:checked{border:1px solid #a56dff;background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #3a1f63,stop:1 #1f1236)}QPushButton:disabled{color:#6c6478;background:#17121f;border-color:#2a2236}QScrollArea{background:transparent;border:0}QScrollBar:vertical{background:transparent;width:10px;margin:4px 2px}QScrollBar::handle:vertical{background:#3b2a55;border-radius:3px;min-height:40px}QScrollBar::handle:vertical:hover{background:#6a45a8}QScrollBar::add-line,QScrollBar::sub-line{height:0}QScrollBar::add-page,QScrollBar::sub-page{background:transparent}"""

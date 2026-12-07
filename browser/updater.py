@@ -22,31 +22,91 @@ def release_asset(release):
     return None
 
 class UpdateToast(QFrame):
+    """Nova notification card: neon outline, a violet light passing behind the
+    text, an auto-dismiss bar and short slide/fade transitions."""
     closed=Signal()
+    LIFETIME=8000
     def __init__(self,browser,title,message,callback=None,action_text='Voir la mise à jour',symbol='download',silent=False):
-        super().__init__(browser,Qt.WindowType.Tool|Qt.WindowType.FramelessWindowHint|Qt.WindowType.WindowDoesNotAcceptFocus);self.browser=browser;self._closed_sent=False;self.silent=silent
+        super().__init__(browser,Qt.WindowType.Tool|Qt.WindowType.FramelessWindowHint|Qt.WindowType.WindowDoesNotAcceptFocus);self.browser=browser;self._closed_sent=False;self.silent=silent;self._dismissing=False
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating);self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-        self.setStyleSheet('QFrame{background:#110c19;border:1px solid #4a2a66;border-radius:15px}QLabel{color:#c8b9d8;border:0;background:transparent;font-size:12px}QPushButton{background:#28133d;color:#eee2fa;border:0;border-radius:8px;padding:7px 12px;font-size:12px}')
-        if browser.private:
+        private=bool(browser.private);self.private=private
+        style='QFrame{background:transparent;border:0}QLabel{color:#cbbfdc;border:0;background:transparent;font-size:13px}QPushButton{background:#2a1740;color:#f2e9fd;border:1px solid #4d2d6e;border-radius:9px;padding:7px 14px;font-size:12px;font-weight:600}QPushButton:hover{background:#3a2058;border-color:#8b5ad6}'
+        if private:
             from ui import neutral_style
-            self.setStyleSheet(neutral_style(self.styleSheet()))
-        self.setStyleSheet(self.styleSheet()+"QFrame{background:transparent;border:0}QLabel{color:#bfc0c8}QPushButton{background:#2c2c33;border:1px solid #414147;border-radius:8px}QPushButton:hover{background:#3a3a43}")
-        self.setFixedWidth(350);layout=QVBoxLayout(self);layout.setContentsMargins(18,16,18,16);layout.setSpacing(10)
-        row=QHBoxLayout();symbol_label=QLabel();symbol_label.setPixmap(menu_icon(symbol,24,'#bbbbbb' if browser.private else '#a99adf').pixmap(24,24));symbol_label.setFixedSize(28,28);row.addWidget(symbol_label);heading=QLabel(title);heading.setTextFormat(Qt.TextFormat.PlainText);heading.setStyleSheet('font-weight:600;color:#f2eafa;font-size:14px');heading.ensurePolished();heading.setToolTip(title);heading.setText(heading.fontMetrics().elidedText(title,Qt.TextElideMode.ElideRight,218));heading.setMinimumWidth(0);row.addWidget(heading,1);row.addStretch()
-        close=QPushButton();close.setIcon(menu_icon('close',14));close.setIconSize(QSize(14,14));close.setToolTip('Fermer');close.setFixedSize(24,24);close.setStyleSheet('QPushButton{padding:0;background:transparent;border:0;border-radius:7px}QPushButton:hover{background:#28183a}');close.clicked.connect(self.close);row.addWidget(close);layout.addLayout(row)
-        label=QLabel(message);label.setTextFormat(Qt.TextFormat.PlainText);label.setWordWrap(True);layout.addWidget(label)
+            style=neutral_style(style)
+        self.setStyleSheet(style)
+        self.setFixedWidth(380);layout=QVBoxLayout(self);layout.setContentsMargins(20,18,18,20);layout.setSpacing(9)
+        row=QHBoxLayout();row.setSpacing(12)
+        badge=QLabel();badge.setFixedSize(36,36);badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        badge.setPixmap(menu_icon(symbol,22,'#d0d0d4' if private else '#efe2ff').pixmap(22,22));self.badge=badge;row.addWidget(badge,0,Qt.AlignmentFlag.AlignTop)
+        texts=QVBoxLayout();texts.setSpacing(4)
+        heading=QLabel(title);heading.setTextFormat(Qt.TextFormat.PlainText);heading.setStyleSheet('font-weight:600;color:#fbf6ff;font-size:15px');heading.ensurePolished();heading.setToolTip(title);heading.setText(heading.fontMetrics().elidedText(title,Qt.TextElideMode.ElideRight,250));heading.setMinimumWidth(0);texts.addWidget(heading)
+        label=QLabel(message);label.setTextFormat(Qt.TextFormat.PlainText);label.setWordWrap(True);texts.addWidget(label)
+        row.addLayout(texts,1)
+        close=QPushButton();close.setIcon(menu_icon('close',14,'#bbbbc2' if private else '#cdb8ea'));close.setIconSize(QSize(14,14));close.setToolTip('Fermer');close.setFixedSize(26,26);close.setStyleSheet('QPushButton{padding:0;background:transparent;border:0;border-radius:8px}QPushButton:hover{background:rgba(160,100,240,50)}');close.clicked.connect(self.dismiss);row.addWidget(close,0,Qt.AlignmentFlag.AlignTop);layout.addLayout(row)
         if callback:
-            button=QPushButton(action_text);button.setStyleSheet('QPushButton{background:transparent;border:0;padding:0;color:#75c9ff;text-align:left;font-size:12px}QPushButton:hover{text-decoration:underline}');button.clicked.connect(lambda:(callback(),self.close()));layout.addWidget(button,0,Qt.AlignmentFlag.AlignLeft)
-        else:QTimer.singleShot(8000,self.close)
+            actions=QHBoxLayout();actions.setContentsMargins(48,4,0,0)
+            button=QPushButton(action_text);button.setCursor(Qt.CursorShape.PointingHandCursor);button.clicked.connect(lambda:(callback(),self.dismiss()));actions.addWidget(button);actions.addStretch();layout.addLayout(actions)
+        self._lifetime=None if callback else self.LIFETIME
+        self._elapsed=0;self._born=time.monotonic();self._last=self._born
+        self.frame_timer=QTimer(self);self.frame_timer.setInterval(33);self.frame_timer.timeout.connect(self.frame)
+        if self._lifetime:QTimer.singleShot(self._lifetime+400,self._fallback_close)
         self.adjustSize();self.reposition(browser);self.show()
+    def _fallback_close(self):
+        # Safety net when animations are off (no frame timer running).
+        if not self.frame_timer.isActive() and not self.underMouse():self.dismiss()
+        elif not self.frame_timer.isActive():QTimer.singleShot(1500,self._fallback_close)
+    def frame(self):
+        now=time.monotonic()
+        if self._lifetime and not self.underMouse():self._elapsed+=int((now-self._last)*1000)
+        self._last=now
+        if self._lifetime and self._elapsed>=self._lifetime:self.dismiss();return
+        self.update()
+    def progress(self):
+        return min(1.0,self._elapsed/self._lifetime) if self._lifetime else 0.0
     def paintEvent(self,event):
-        painter=QPainter(self);painter.setRenderHint(QPainter.RenderHint.Antialiasing);painter.setPen(QColor('#414147'));painter.setBrush(QColor('#21152f' if not self.browser.private else '#202024'));painter.drawRoundedRect(self.rect().adjusted(1,0,-2,-4),17,17);painter.setPen(QColor('#ad77ec' if not self.browser.private else '#65656c'));painter.drawLine(18,1,self.width()-18,1)
+        from glow import accent,tint,lighter,sweep_band,blob,neon_pen,phase
+        from PySide6.QtCore import QRectF,QPointF
+        from PySide6.QtGui import QPainterPath,QLinearGradient,QPen,QBrush
+        painter=QPainter(self);painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        color=accent(self.browser);moving=self.frame_timer.isActive()
+        card=QRectF(self.rect()).adjusted(3,3,-3,-3);path=QPainterPath();path.addRoundedRect(card,18,18)
+        for spread,alpha in ((3,18),(2,26),(1,34)):
+            painter.setPen(QPen(tint(color,alpha if not self.private else alpha//2),spread*2));painter.setBrush(Qt.BrushStyle.NoBrush);painter.drawRoundedRect(card,18,18)
+        fill=QLinearGradient(card.topLeft(),card.bottomRight())
+        fill.setColorAt(0,QColor('#26262b' if self.private else '#21143a'));fill.setColorAt(.6,QColor('#1b1b1f' if self.private else '#150d24'));fill.setColorAt(1,QColor('#161619' if self.private else '#100a1b'))
+        painter.fillPath(path,fill);painter.save();painter.setClipPath(path)
+        t=phase(3.0) if moving else .25
+        sweep_band(painter,card,color,t,alpha=38 if self.private else 72,width_ratio=.55)
+        blob(painter,QPointF(card.left()+38,card.top()+38),58,color,55 if self.private else 95)
+        blob(painter,QPointF(card.left()+card.width()*t,card.bottom()),70,color,25 if self.private else 45)
+        if self._lifetime:
+            bar=QRectF(card.left(),card.bottom()-3,card.width()*(1-self.progress()),3)
+            grad=QLinearGradient(bar.topLeft(),QPointF(card.right(),bar.top()));grad.setColorAt(0,tint(color,200));grad.setColorAt(1,tint(lighter(color,150),230))
+            painter.fillRect(bar,grad)
+        painter.restore()
+        painter.setPen(neon_pen(card.center(),color,phase(4.0) if moving else .1,1.3,60));painter.setBrush(Qt.BrushStyle.NoBrush);painter.drawRoundedRect(card,18,18)
+        b=self.badge.geometry();center=QPointF(b.center())
+        painter.setPen(Qt.PenStyle.NoPen);ring=QLinearGradient(QPointF(b.topLeft()),QPointF(b.bottomRight()))
+        ring.setColorAt(0,tint(lighter(color,140),200 if not self.private else 120));ring.setColorAt(1,tint(color,150 if not self.private else 90))
+        painter.setBrush(QBrush(ring));painter.drawEllipse(center,18,18)
+        painter.setBrush(QColor('#1b1b1f' if self.private else '#1a0f2b'));painter.drawEllipse(center,16.5,16.5)
+        pulse=(1+__import__('math').sin(time.monotonic()*3))/2 if moving else .5
+        painter.setPen(QPen(tint(color,int(40+70*pulse)),1.2));painter.setBrush(Qt.BrushStyle.NoBrush);painter.drawEllipse(center,19.5+2*pulse,19.5+2*pulse)
     def showEvent(self,event):
         super().showEvent(event)
         from notification_effects import enter
         enter(self,self.browser)
+        from glow import animated
+        if animated(self.browser):self._last=time.monotonic();self.frame_timer.start()
+    def dismiss(self):
+        if self._dismissing:return
+        self._dismissing=True;self.frame_timer.stop()
+        from notification_effects import leave
+        if not leave(self,self.browser,self.close):self.close()
     def closeEvent(self,event):
+        self.frame_timer.stop()
         if not self._closed_sent:self._closed_sent=True;self.closed.emit()
         super().closeEvent(event)
     def reposition(self,browser):
