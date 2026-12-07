@@ -3,7 +3,7 @@ zoom indicator and favourite star on the right side of the field."""
 import os,re,subprocess,sys
 from pathlib import Path
 from PySide6.QtCore import Qt,QByteArray,QUrl
-from PySide6.QtGui import QIcon,QPixmap,QPainter,QCursor
+from PySide6.QtGui import QIcon,QPixmap,QPainter,QCursor,QDesktopServices
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QLineEdit,QCheckBox,QApplication,QProxyStyle,QStyle
 from PySide6.QtWebEngineWidgets import QWebEngineView
@@ -44,6 +44,12 @@ def safe_name(value):
 
 def origin_of(url):
     url=QUrl(url);return url.scheme()+'://'+url.host()+(':'+str(url.port()) if url.port()!=-1 else '')
+
+
+# Schemes never handed to Windows (scripts, local files, known abuse vectors).
+BLOCKED_SCHEMES={'file','javascript','vbscript','data','about','blob','chrome','chrome-extension','devtools','view-source','qrc','nova',
+    'ms-msdt','search-ms','search','ms-officecmd','ms-appinstaller','ms-cxh','ms-cxh-full','mk','hcp','its','ms-its','shell','jar','res','ms-settings-power'}
+APP_NAMES={'mailto':'votre messagerie','tel':'votre téléphone','claude':'Claude','discord':'Discord','spotify':'Spotify','slack':'Slack','zoommtg':'Zoom','msteams':'Microsoft Teams','steam':'Steam','vscode':'Visual Studio Code','cursor':'Cursor','figma':'Figma','notion':'Notion','whatsapp':'WhatsApp','tg':'Telegram','ms-excel':'Excel','ms-word':'Word','ms-powerpoint':'PowerPoint','obsidian':'Obsidian','epicgames':'Epic Games','com.epicgames.launcher':'Epic Games','battlenet':'Battle.net','roblox':'Roblox','roblox-player':'Roblox','magnet':'votre client torrent','github-windows':'GitHub Desktop','x-github-client':'GitHub Desktop'}
 
 
 class AddressStyle(QProxyStyle):
@@ -110,6 +116,36 @@ class Omnibox:
         except (RuntimeError,TypeError):
             try:view.page().runJavaScript(INSTALLABLE_JS,found)
             except RuntimeError:pass
+
+    def external_scheme(self,url):
+        scheme=QUrl(url).scheme().lower()
+        return bool(re.fullmatch(r'[a-z][a-z0-9+.\-]{1,40}',scheme)) and scheme not in BLOCKED_SCHEMES and scheme not in ('http','https')
+
+    def open_external(self,url,source=None):
+        """Open a link meant for a desktop application, after confirmation."""
+        if getattr(self,'_private_locked',False) or not self.external_scheme(url):return
+        import time
+        key=url.toString()
+        if getattr(self,'_last_external',(None,0))[0]==key and time.monotonic()-self._last_external[1]<2:return
+        self._last_external=(key,time.monotonic())
+        scheme=url.scheme().lower()
+        page_url=''
+        try:page_url=(source.url() if hasattr(source,'url') else self.current().url()).toString()
+        except (RuntimeError,AttributeError):pass
+        origin=origin_of(page_url) if page_url.startswith(('http://','https://')) else 'Nova'
+        rule=origin+'|'+scheme
+        allowed=self.data.setdefault('external_protocols',[])
+        if rule not in allowed:
+            from ui import NovaDialog
+            app=APP_NAMES.get(scheme,'l’application associée ('+scheme+':)')
+            dialog=NovaDialog(self,'Ouvrir '+app+' ?',origin+' veut ouvrir un lien avec '+app+' sur votre ordinateur.',symbol='link')
+            remember=QCheckBox('Toujours autoriser ce site à ouvrir ce type de lien')
+            if not self.private:dialog.body.addWidget(remember)
+            dialog.buttons('Ouvrir','Annuler')
+            if dialog.exec()!=NovaDialog.DialogCode.Accepted:return
+            if remember.isChecked() and not self.private:allowed.append(rule);self.save()
+        if not QDesktopServices.openUrl(url):
+            self.updater.notify('Aucune application trouvée','Aucune application installée ne sait ouvrir les liens '+scheme+':.',symbol='info')
 
     def zoom_by(self,delta):
         view=self.current()

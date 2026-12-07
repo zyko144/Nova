@@ -415,6 +415,9 @@ class SettingsPage(InternalPage):
             controls=QPushButton('Ouvrir');controls.clicked.connect(b.site_panel);preference_row(rows,'Protection du site','Autorisations temporaires, données et activité.',controls)
             clear=QPushButton('Effacer…');clear.clicked.connect(b.clear);preference_row(rows,'Historique et cache','Les cookies de connexion sont conservés.',clear)
             cookies=QPushButton('Gérer…');cookies.clicked.connect(b.clear_cookies);preference_row(rows,'Cookies et connexions','Efface les cookies du profil classique avec votre accord.',cookies)
+            def forget_apps():
+                b.data['external_protocols']=[];b.save();b.updater.notify('Applications oubliées','Nova redemandera avant d’ouvrir une application depuis un site.',symbol='link')
+            apps=QPushButton('Oublier');apps.clicked.connect(forget_apps);preference_row(rows,'Liens vers des applications','Sites autorisés à ouvrir Claude, Discord, la messagerie… sans confirmation.',apps)
             self.toggle(layout,'Limiter les adresses réseau exposées par WebRTC','webrtc_public',True,b.apply_web_preferences)
         elif index==3:
             frame,c=card('VPN','VPN non configuré');layout.addWidget(frame)

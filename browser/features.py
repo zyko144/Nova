@@ -296,9 +296,17 @@ class Features:
     def popup_request(self,view,request):
         if self._private_locked:return
         url=request.requestedUrl()
-        if not request.isUserInitiated() or (not url.isEmpty() and url.toString()!='about:blank'
-                                             and url.scheme() not in ('https','http')):
-            self.local_event(view,'Fenêtre automatique ou adresse non prise en charge bloquée')
+        if not url.isEmpty() and url.toString()!='about:blank' and url.scheme() not in ('https','http'):
+            if self.external_scheme(url):self.open_external(QUrl(url),view)
+            else:self.local_event(view,'Adresse non prise en charge bloquée')
+            return
+        if not request.isUserInitiated() and view is not self.current():
+            # Background tabs may not open windows on their own; offer it instead
+            # of dropping it silently.
+            self.local_event(view,'Fenêtre automatique bloquée')
+            if not url.isEmpty() and url.toString()!='about:blank':
+                target=QUrl(url)
+                self.updater.notify('Fenêtre bloquée',host_of(view.url().toString())+' veut ouvrir '+host_of(target.toString()),lambda:self.new_tab(target),action_text='Ouvrir',symbol='shield')
             return
         open_popups=sum(getattr(self.tabs.widget(index),'_popup_opener',None) is view
                         for index in range(self.tabs.count()))

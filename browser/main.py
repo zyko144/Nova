@@ -79,7 +79,16 @@ class Page(QWebEnginePage):
         if main and not self.media_bypass and media_url(url) and helper_path().exists():
             QTimer.singleShot(0,lambda:self.window.open_media(url,self))
             return False
-        return url.scheme().lower() in ('https', 'http', 'about')
+        scheme=url.scheme().lower()
+        if scheme in ('https','http','about'):return True
+        # Embedded frames (captchas, payment widgets, previews) and in-page blobs.
+        if scheme in ('blob','data') and not main:return True
+        if scheme=='blob':return True
+        # Links to desktop apps (claude://, mailto:, discord://…): ask, then hand
+        # them to Windows instead of silently ignoring the click.
+        if self.window.external_scheme(url):
+            QTimer.singleShot(0,lambda u=QUrl(url):self.window.open_external(u,self))
+        return False
     def createWindow(self, kind):
         return None
 
