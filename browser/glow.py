@@ -39,6 +39,13 @@ def lighter(color,amount=150):
 def phase(period=3.2,offset=0.0):
     return ((time.monotonic()+offset)%period)/period
 
+def wave(period=6.0,low=.15,high=.85,offset=0.0):
+    """Smooth back-and-forth position (ease in/out at both ends) so a light
+    glides across and returns instead of jumping back to the start."""
+    import math
+    x=(1-math.cos(2*math.pi*(((time.monotonic()+offset)%period)/period)))/2
+    return low+(high-low)*x
+
 def find_browser(widget):
     while widget is not None:
         if isinstance(getattr(widget,'data',None),dict) and hasattr(widget,'tabs'):return widget
@@ -124,7 +131,7 @@ class AddressGlow(QWidget):
         painter=QPainter(self);painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         color=accent(self.browser);r=QRectF(self.rect()).adjusted(1,1,-1,-1);radius=r.height()/2
         if self.field.hasFocus():
-            t=phase(3.6) if self.timer.isActive() else .2
+            t=phase(7.0) if self.timer.isActive() else .2
             painter.setPen(QPen(tint(color,60),4));painter.setBrush(Qt.BrushStyle.NoBrush);painter.drawRoundedRect(r.adjusted(1,1,-1,-1),radius,radius)
             painter.setPen(neon_pen(r.center(),color,t,1.6,70));painter.drawRoundedRect(r,radius,radius)
         elif self.field.underMouse():
@@ -138,7 +145,7 @@ class GlowNavDelegate(QStyledItemDelegate):
     def __init__(self,view,browser):
         super().__init__(view);self.view=view;self.browser=browser
         view.setMouseTracking(True)
-        self.ticker=Ticker(view.viewport(),browser,region=self.selected_rect)
+        self.ticker=Ticker(view.viewport(),browser,interval=16,region=self.selected_rect)
     def selected_rect(self):
         row=self.view.currentRow()
         if row<0:return QRectF()
@@ -156,9 +163,9 @@ class GlowNavDelegate(QStyledItemDelegate):
             fill.setColorAt(0,tint(color,95));fill.setColorAt(.55,tint(color,38));fill.setColorAt(1,tint(color,18))
             painter.fillPath(path,QBrush(fill))
             if self.ticker.timer.isActive():
-                t=phase(3.4)
-                sweep_band(painter,pill,color,t,alpha=95,width_ratio=.4)
-                blob(painter,QPointF(rect.left()+56+(rect.width()-90)*t,rect.center().y()),rect.height()*.9,color,70)
+                t=wave(5.5,.2,.8)
+                sweep_band(painter,pill,color,t,alpha=80,width_ratio=.5)
+                blob(painter,QPointF(rect.left()+56+(rect.width()-90)*t,rect.center().y()),rect.height()*.9,color,65)
             else:blob(painter,QPointF(rect.left()+90,rect.center().y()),rect.height()*.9,color,55)
             painter.setClipping(False)
             painter.setPen(QPen(tint(lighter(color,140),110),1));painter.setBrush(Qt.BrushStyle.NoBrush);painter.drawPath(path)
@@ -214,5 +221,5 @@ class _CardOverlay(QWidget):
     def paintEvent(self,event):
         painter=QPainter(self);painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         color=accent(self.browser);r=QRectF(self.rect()).adjusted(1,1,-1,-1)
-        t=phase(4.5) if self.timer.isActive() else .1
+        t=phase(8.0) if self.timer.isActive() else .1
         painter.setPen(neon_pen(r.center(),color,t,1.3,55));painter.setBrush(Qt.BrushStyle.NoBrush);painter.drawRoundedRect(r,16,16)
