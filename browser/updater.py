@@ -22,12 +22,23 @@ def release_asset(release):
             return item
     return None
 
+_mascot=None
+def mascot_pixmap():
+    """Idea 44: Nova's mascot greets finished downloads (scaled once, cached)."""
+    global _mascot
+    if _mascot is None:
+        from PySide6.QtGui import QPixmap
+        from pathlib import Path as _P
+        image=QPixmap(str(_P(__file__).parent/'assets'/'nova-mascot.png'))
+        _mascot=image.scaled(34,34,Qt.AspectRatioMode.KeepAspectRatio,Qt.TransformationMode.SmoothTransformation) if not image.isNull() else image
+    return _mascot
+
 class UpdateToast(QFrame):
     """Nova notification card: neon outline, a violet light passing behind the
     text, an auto-dismiss bar and short slide/fade transitions."""
     closed=Signal()
     LIFETIME=8000
-    def __init__(self,browser,title,message,callback=None,action_text='Voir la mise à jour',symbol='download',silent=False):
+    def __init__(self,browser,title,message,callback=None,action_text='Voir la mise à jour',symbol='download',silent=False,mascot=False):
         super().__init__(browser,Qt.WindowType.Tool|Qt.WindowType.FramelessWindowHint|Qt.WindowType.WindowDoesNotAcceptFocus);self.browser=browser;self._closed_sent=False;self.silent=silent;self._dismissing=False
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating);self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
@@ -38,7 +49,7 @@ class UpdateToast(QFrame):
         self.setFixedWidth(404);layout=QVBoxLayout(self);layout.setContentsMargins(32,28,30,32);layout.setSpacing(9)
         row=QHBoxLayout();row.setSpacing(12)
         badge=QLabel();badge.setFixedSize(36,36);badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        badge.setPixmap(menu_icon(symbol,22,'#d0d0d4' if private else ink(browser,'#efe2ff').name()).pixmap(22,22));self.badge=badge;row.addWidget(badge,0,Qt.AlignmentFlag.AlignTop)
+        badge.setPixmap(mascot_pixmap() if mascot and not private and not mascot_pixmap().isNull() else menu_icon(symbol,22,'#d0d0d4' if private else ink(browser,'#efe2ff').name()).pixmap(22,22));self.badge=badge;row.addWidget(badge,0,Qt.AlignmentFlag.AlignTop)
         texts=QVBoxLayout();texts.setSpacing(4)
         heading=QLabel(title);heading.setTextFormat(Qt.TextFormat.PlainText);heading.setStyleSheet(styled('font-weight:600;color:#fbf6ff;font-size:15px',browser));heading.ensurePolished();heading.setToolTip(title);heading.setText(heading.fontMetrics().elidedText(title,Qt.TextElideMode.ElideRight,250));heading.setMinimumWidth(0);texts.addWidget(heading)
         label=QLabel(message);label.setTextFormat(Qt.TextFormat.PlainText);label.setWordWrap(True);texts.addWidget(label)
@@ -128,13 +139,13 @@ class Updater(QObject):
         self.browser.data['last_version']=VERSION;self.browser.save();self.check()
     def focused(self,state):
         if state==Qt.ApplicationState.ApplicationActive and time.monotonic()-self.checked_at>60:self.check()
-    def notify(self,title,message,callback=None,action_text='Voir la mise à jour',symbol='download',silent=False):
+    def notify(self,title,message,callback=None,action_text='Voir la mise à jour',symbol='download',silent=False,mascot=False):
         if getattr(self.browser,'_private_locked',False):return
         if self.browser.presentation and title!='Mode présentation':return
         if self.toast:
             try:self.toast.close()
             except RuntimeError:pass
-        self.toast=UpdateToast(self.browser,title,message,callback,action_text,symbol,silent);return self.toast
+        self.toast=UpdateToast(self.browser,title,message,callback,action_text,symbol,silent,mascot);return self.toast
     def check(self,manual=False):
         if self.busy:return
         self.busy=True;self.checked_at=time.monotonic();self.statusChanged.emit('Recherche de mises à jour…')

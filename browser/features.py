@@ -54,7 +54,7 @@ class Features:
         self.capture_indicator=QLabel();self.capture_indicator.setStyleSheet('color:#eee;background:#333;border-radius:8px;padding:4px 9px;font-size:11px');self.capture_indicator.hide();self.bar.addWidget(self.capture_indicator)
         if self.private:
             self.setWindowTitle('Nova · Navigation privée');self.private_theme();badge=QLabel('Navigation privée');badge.setStyleSheet('color:#ccc;font-size:11px;padding:3px 8px;background:#252525;border-radius:9px');self.bar.addWidget(badge)
-        for key,cb in [('Ctrl+Shift+N',self.private_window),('Ctrl+Shift+S',self.capture_page),('Ctrl+Shift+M',self.toggle_mute),('Ctrl+Shift+F',self.toggle_focus),('Ctrl+Shift+P',self.toggle_presentation)]:
+        for key,cb in [('Ctrl+Shift+N',self.private_window),('Ctrl+Shift+S',self.capture_page),('Ctrl+Shift+M',self.toggle_mute),('Ctrl+Shift+F',self.toggle_focus),('Ctrl+Shift+P',self.toggle_full_presentation)]:
             a=QAction(self);a.setShortcut(QKeySequence(key));a.triggered.connect(cb);self.addAction(a)
         self.top_tabs.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu);self.top_tabs.customContextMenuRequested.connect(self.tab_menu)
         self.preview_timer=QTimer(self);self.preview_timer.setSingleShot(True);self.preview_timer.setInterval(600);self.preview_timer.timeout.connect(self.show_tab_preview);self.hover_index=-1;self.preview_popup=None
@@ -221,12 +221,13 @@ class Features:
     def capture_page(self):
         if self._private_locked:return
         view=self.current();d=NovaDialog(self,'Capturer la page','Choisissez la zone et le format.');mode=[]
-        for title,key in [('Page visible · PNG','visible'),('Sélectionner une zone · PNG','region'),('Page complète · PDF','pdf')]:
+        for title,key in [('Page visible · PNG','visible'),('Sélectionner une zone · PNG','region'),('Annoter une capture · PNG','annotate'),('Page complète · PDF','pdf')]:
             b=QPushButton(title);b.clicked.connect(lambda checked=False,k=key:(mode.append(k),d.accept()));d.body.addWidget(b,0,Qt.AlignmentFlag.AlignLeft)
         if d.exec()!=d.DialogCode.Accepted or not mode:return
         kind=mode[0];extension='pdf' if kind=='pdf' else 'png';path,_=QFileDialog.getSaveFileName(self,'Enregistrer la capture',str(Path.home()/'Pictures'/('Nova-capture.'+extension)),('Document PDF (*.pdf)' if kind=='pdf' else 'Image PNG (*.png)'))
         if not path:return
         if isinstance(view,MediaView):
+            if kind=='annotate':kind='visible'
             view._capture_target=(path,kind)
             view.send('capture',json.dumps({'path':path,'mode':kind}));return
         if kind=='pdf' and isinstance(view,QWebEngineView):view.page().printToPdf(path)
@@ -236,6 +237,11 @@ class Features:
             from capture import RegionCapture
             d=RegionCapture(self,pixmap);d.move(view.mapToGlobal(view.rect().topLeft()))
             if d.exec()!=d.DialogCode.Accepted:return
+            pixmap=d.result_pixmap
+        if mode=='annotate':
+            from annotate import AnnotateDialog
+            d=AnnotateDialog(self,pixmap)
+            if d.exec()!=d.DialogCode.Accepted or d.result_pixmap is None:return
             pixmap=d.result_pixmap
         if not pixmap.save(path,'PNG'):NovaMessage.information(self,'Capture','Impossible d’enregistrer cette capture.')
     def native_security(self,view,data):
@@ -248,7 +254,7 @@ class Features:
         if kind=='site-notification':
             ident=str(data.get('id',''));origin=str(data.get('origin',''));key=(view,ident)
             def clicked():view.send('notification-result',json.dumps({'id':ident,'action':'click'}))
-            toast=self.updater.notify(str(data.get('title','Notification'))[:160],host_of(origin)+'\n'+str(data.get('body',''))[:700],clicked,action_text='Ouvrir',symbol='info',silent=bool(data.get('silent')))
+            toast=self.updater.notify(str(data.get('title','Notification'))[:160] if not getattr(self,'streamer',False) else 'Notification',host_of(origin)+'\n'+(str(data.get('body',''))[:700] if not getattr(self,'streamer',False) else 'Contenu masqué (mode streamer)'),clicked,action_text='Ouvrir',symbol='info',silent=bool(data.get('silent')))
             if toast:
                 self._site_toasts=getattr(self,'_site_toasts',{});self._site_toasts[key]=toast
                 def closed():
@@ -340,7 +346,7 @@ class Features:
         return {'AudioCapture':'microphone','MediaAudioCapture':'microphone','VideoCapture':'camera','MediaVideoCapture':'camera','MediaAudioVideoCapture':'camera_microphone','Geolocation':'location','Notifications':'notifications'}.get(kind,kind)
     def present_site_notification(self,notification):
         if self._private_locked or self.presentation:notification.close();return
-        toast=self.updater.notify(notification.title()[:160],notification.origin().host()+'\n'+notification.message()[:700],notification.click,action_text='Ouvrir',symbol='info')
+        toast=self.updater.notify(notification.title()[:160] if not getattr(self,'streamer',False) else 'Notification',notification.origin().host()+'\n'+(notification.message()[:700] if not getattr(self,'streamer',False) else 'Contenu masqué (mode streamer)'),notification.click,action_text='Ouvrir',symbol='info')
         if toast:
             toast._web_notification=notification;notification.show();toast.closed.connect(notification.close);notification.closed.connect(toast.close)
         else:notification.close()

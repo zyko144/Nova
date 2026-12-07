@@ -393,6 +393,8 @@ class SettingsPage(InternalPage):
                 btn=QPushButton();btn.setFixedSize(32,32);btn.setProperty('nova_fixed_colors',True);btn.setCursor(Qt.CursorShape.PointingHandCursor);btn.setToolTip(color);btn.clicked.connect(lambda checked=False,v=color:choose(v));colors.addWidget(btn);swatches.append((color,btn))
             paint_swatches()
             colors.addStretch();controls.addLayout(colors);appearance.addLayout(controls,1);c.addLayout(appearance)
+            wallpaper=Toggle();bind_preference(b,wallpaper,'dynamic_wallpaper',True,lambda *_:b.refresh_home_tabs())
+            preference_row(c,'Lumière d’accueil selon l’heure','Teinte matin, journée, soirée et nuit sur la page d’accueil.',wallpaper)
             scale=QComboBox();scale.setFixedWidth(150)
             for value in (90,100,110,125,150):scale.addItem(f'{value} %',value)
             scale.setCurrentIndex(max(0,scale.findData(int(b.data['preferences'].get('ui_scale',100)))))
@@ -442,6 +444,8 @@ class SettingsPage(InternalPage):
                 b.data['external_protocols']=[];b.save();b.updater.notify('Applications oubliées','Nova redemandera avant d’ouvrir une application depuis un site.',symbol='link')
             apps=QPushButton('Oublier');apps.clicked.connect(forget_apps);preference_row(rows,'Liens vers des applications','Sites autorisés à ouvrir Claude, Discord, la messagerie… sans confirmation.',apps)
             self.toggle(layout,'Limiter les adresses réseau exposées par WebRTC','webrtc_public',True,b.apply_web_preferences)
+            offer=Toggle();bind_preference(b,offer,'offer_translation',True)
+            preference_row(rows,'Proposer de traduire les pages étrangères','Une notification propose la traduction en français (Google Traduction).',offer)
             rows=section(layout,'Connexion et réseau')
             https=Toggle();bind_preference(b,https,'https_only',True)
             preference_row(rows,'HTTPS uniquement','Passe chaque site en connexion chiffrée. Si un site ne la propose pas, Nova vous laisse choisir de continuer en HTTP.',https)
@@ -489,7 +493,19 @@ class SettingsPage(InternalPage):
             frame,c=card('Extensions et publicités','uBlock Origin Lite est intégré au moteur vidéo compatible.');layout.addWidget(frame)
             self.toggle(c,'Activer le bloqueur de publicités','adblock',True,b.set_adblock)
             action(c,'Ouvrir le bloqueur et ses réglages',b.open_blocker_settings)
-            c.addWidget(text('Le filtrage est appliqué aux sites ouverts en mode compatible. Les publicités intégrées à certaines vidéos peuvent évoluer.'))
+            c.addWidget(text('Moteur classique : pubs et traqueurs connus bloqués par Nova (compteur dans le cadenas). Moteur compatible : uBlock Origin Lite.'))
+            if not b.private:
+                frame,c=card('Extensions Nova','Vos propres scripts .js, exécutés sur les sites choisis (@match). Uniquement depuis votre dossier.');layout.addWidget(frame)
+                for ext in b.nova_extensions():
+                    switch=Toggle();switch.setChecked(ext['enabled'])
+                    def changed(on,name=ext['file']):
+                        disabled=set(b.data.get('disabled_extensions',[]))
+                        (disabled.discard if on else disabled.add)(name);b.data['disabled_extensions']=sorted(disabled);b.save();b.load_nova_extensions()
+                    switch.toggled.connect(changed)
+                    preference_row(c,ext['name'],', '.join(ext['matches']) or 'Tous les sites',switch)
+                if not b.nova_extensions():c.addWidget(text('Aucune extension. Déposez un fichier .js dans le dossier puis rechargez.'))
+                row=QHBoxLayout();folder=QPushButton('Ouvrir le dossier');folder.clicked.connect(b.open_extensions_folder);row.addWidget(folder)
+                reload=QPushButton('Recharger');reload.clicked.connect(lambda:(b.load_nova_extensions(),b.updater.notify('Extensions Nova','Rechargées. Actualisez les pages concernées.',symbol='extensions')));row.addWidget(reload);row.addStretch();c.addLayout(row)
         elif index==6:
             ai_frame,ai_layout=card('Suggestions de recherche','Complétions et corrections avec le service Nova.');layout.addWidget(ai_frame)
             self.toggle(ai_layout,'Suggestions en ligne','ai_suggestions',True,b.set_online_suggestions)

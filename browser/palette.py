@@ -30,7 +30,10 @@ class CommandPalette(RoundedFrame):
                  ('Paramètres','settings',b.open_settings),('Téléchargements','download',b.downloads_menu),('Capturer la page','capture',b.capture_page),
                  ('Bloc-notes','notes',b.notes),('Mode concentration','focus',b.toggle_focus),('Afficher / masquer la barre de favoris','star',b.toggle_bookmarks_bar),
                  ('Onglets verticaux / horizontaux','tabs',lambda:b.set_vertical_tabs(not b.data['preferences'].get('vertical_tabs',False))),
-                 ('Activité des onglets','performance',b.resource_panel),('Traduire en français','translate',b.translate_french)]
+                 ('Activité des onglets','performance',b.resource_panel),('Traduire en français','translate',b.translate_french),
+                 ('Rechercher dans la page','search',b.find_in_page),('Écran partagé','tabs',b.open_split),('Ajouter à une collection','star',b.add_to_collection),
+                 ('Mes collections','folder',b.show_collections),('Applis latérales','display',b.toggle_side_apps),('Pomodoro','focus',b.toggle_pomodoro),
+                 ('Mode streamer','private',b.toggle_streamer),('Mode présentation','display',b.toggle_full_presentation),('Extensions Nova','extensions',lambda:b.open_settings(5))]
         for title,symbol,callback in actions:add('Action',title,'',symbol,callback)
         from pages import SettingsPage
         for index,(name,symbol) in enumerate(SettingsPage.sections):

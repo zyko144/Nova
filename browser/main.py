@@ -133,9 +133,10 @@ from performance import Performance,startup_flags
 from tabs_extra import Tabs
 from reliability import Reliability
 from protection_extra import Protection
+from features_extra import Extras
 from security import upgrade_http,suspicious
 
-class Browser(Omnibox,Performance,Tabs,Reliability,Protection,Features,QMainWindow):
+class Browser(Omnibox,Performance,Tabs,Reliability,Protection,Extras,Features,QMainWindow):
     searchStatus=Signal(str)
     preferenceChanged=Signal(str,object)
     def __init__(self,private=False,isolated=False):
@@ -276,6 +277,7 @@ class Browser(Omnibox,Performance,Tabs,Reliability,Protection,Features,QMainWind
         self.init_reliability()
         self.init_protection()
         self.show_profile_color()
+        self.init_extras()
         QTimer.singleShot(0,self.start_session)
     def save(self):
         self._save_timer.stop()
@@ -298,7 +300,7 @@ class Browser(Omnibox,Performance,Tabs,Reliability,Protection,Features,QMainWind
         view=self.current()
         if not isinstance(view,(MediaView,QWebEngineView)):return
         from floating import FloatingPlayer
-        self.floating=FloatingPlayer(self,view)
+        self.floating=FloatingPlayer(self,view);self.polish_floating(self.floating)
     def activate_tab(self,index):
         view=self.top_tabs.tabData(index) if index>=0 else None
         if view is not None and self.tabs.indexOf(view)>=0:self.tabs.setCurrentWidget(view)
@@ -1029,6 +1031,7 @@ class Browser(Omnibox,Performance,Tabs,Reliability,Protection,Features,QMainWind
         # address field is still this window's selected input.
         address_selected = self.address.hasFocus() or self.focusWidget() is self.address
         editing_address = address_selected and self.address.text() != self._displayed_address
+        if hasattr(self,'streamer_text'):display=self.streamer_text(display)
         if force or not editing_address:
             self._displayed_address = display
             if self.address.text() != display:
@@ -1055,7 +1058,7 @@ class Browser(Omnibox,Performance,Tabs,Reliability,Protection,Features,QMainWind
             self.data['history']=([{'title':view.title(),'url':url,'time':int(time.time())}]+[entry for entry in self.data['history'] if entry.get('url')!=url])[:300];self.schedule_save()
         self.statusBar().showMessage('Prêt',2000)
         if isinstance(view,QWebEngineView):self.detect_installable(view)
-        if isinstance(view,QWebEngineView) and view is self.current():self.check_unsupported(view)
+        if isinstance(view,QWebEngineView) and view is self.current():self.check_unsupported(view);self.offer_translation(view)
         if isinstance(view,QWebEngineView) and hasattr(self,'capture_preview'):QTimer.singleShot(1500,lambda v=view:self.capture_preview(v) if v is self.current() else None)
         if self.current() is view:
             self.sync()

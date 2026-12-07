@@ -69,6 +69,9 @@ class DownloadRow(QWidget):
         status='Annulé' if state=='DownloadCancelled' else 'Téléchargement interrompu · '+item.interruptReasonString() if state=='DownloadInterrupted' and not resumable else 'En pause' if paused else size(done)+(' / '+size(total) if total>0 else '')+' · '+f'{self.rate/1000000:.2f} Mo/s'.replace('.',',')
         snapshot=(state,done,total,paused,resumable,status)
         if snapshot!=self.last:
+            if state=='DownloadCompleted' and (self.last is None or self.last[0]!='DownloadCompleted') and self.last is not None:
+                try:self.panel.browser.updater.notify('Téléchargement terminé',self.path.name,self.open_file,action_text='Ouvrir',symbol='download',mascot=True)
+                except RuntimeError:pass
             self.last=snapshot;self.status.setText(status);self.status.setVisible(state!='DownloadCompleted');self.link.setVisible(state=='DownloadCompleted');self.bar.setRange(0,100 if total>0 or not running else 0);self.bar.setValue(min(100,int(done*100/total)) if total>0 else 0);self.bar.setVisible(running);self.pause.setVisible(supported and (running or resumable));self.cancel.setVisible(running or resumable);self.pause.setText('▷' if paused or resumable else 'Ⅱ');self.pause.setToolTip('Reprendre' if paused or resumable else 'Mettre en pause')
             self.ensurePolished();width=self.panel.width()-90;controls=20+(23 if supported and (running or resumable) else 0)+(23 if running or resumable else 0)
             title_height=max(20,min(38,self.title.fontMetrics().boundingRect(QRect(0,0,width-controls,100),Qt.TextFlag.TextWordWrap,self.path.name).height()))

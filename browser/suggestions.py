@@ -56,7 +56,7 @@ class AddressSuggestions:
         self.completer.popup().setStyleSheet('QListView{background:#0e0b14;color:#d9cce7;border:1px solid #382b44;border-radius:12px;padding:5px;outline:0}QScrollBar:vertical{width:5px;background:transparent}QScrollBar::handle:vertical{background:#3c2b4e;border-radius:2px}QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical{height:0}')
         browser.address.setCompleter(self.completer);browser.address.textEdited.connect(self.update);self.completer.activated[QModelIndex].connect(self.choose_index)
     def update(self,value):
-        if self.browser.presentation:self.completer.popup().hide();return
+        if self.browser.presentation or getattr(self.browser,'streamer',False):self.completer.popup().hide();return
         items=self.open_tabs(value)+suggestions(value,self.browser.data)
         items=items[:-2][:4]+items[-2:] if len(items)>2 else items
         self.items=items;self.destinations=dict(items);self.model.setStringList([label for label,url in items])

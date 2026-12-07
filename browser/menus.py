@@ -155,9 +155,12 @@ def build_main_menu(browser):
     if hasattr(b,'yoru'):menu.entry('YORU · Regarder ensemble','video',b.yoru.show,'Ctrl+Maj+Y')
     page=menu.submenu('Outils de la page','page')
     for title,symbol,callback,shortcut in [('Traduire en français','translate',b.translate_french,''),('Capturer la page','capture',b.capture_page,'Ctrl+Maj+S'),('Bloc-notes','notes',b.notes,''),('Lecteur flottant','video',b.floating_player,''),('Couper / réactiver le son','sound',b.toggle_mute,'Ctrl+Maj+M')]:page.entry(title,symbol,callback,shortcut)
+    more_tools=menu.submenu('Plus d’outils','sparkle')
+    for title,symbol,callback,shortcut in [('Rechercher dans la page','search',b.find_in_page,'Ctrl+F'),('Écran partagé','tabs',b.open_split,''),('Ajouter à une collection','star',b.add_to_collection,''),('Mes collections','folder',b.show_collections,''),('Applis latérales','display',b.toggle_side_apps,'Ctrl+Maj+E'),('Palette de commandes','search',b.open_palette,'Ctrl+K'),('Pomodoro','focus',b.toggle_pomodoro,'')]:more_tools.entry(title,symbol,callback,shortcut)
     display=menu.submenu('Affichage','display')
     display.entry('Quitter le mode concentration' if b.focus_mode else 'Mode concentration','focus',b.toggle_focus,'Ctrl+Maj+F')
-    display.entry('Quitter le mode présentation' if b.presentation else 'Mode présentation','display',b.toggle_presentation,'Ctrl+Maj+P')
+    display.entry('Quitter le mode présentation' if b.presentation else 'Mode présentation','display',b.toggle_full_presentation,'Ctrl+Maj+P')
+    display.entry('Quitter le mode streamer' if getattr(b,'streamer',False) else 'Mode streamer','private',b.toggle_streamer)
     display.entry('Quitter le plein écran' if b.isFullScreen() else 'Plein écran','max',b.toggle_browser_fullscreen,'F11')
     menu.entry('Activité des onglets','performance',b.resource_panel)
     if not b.private and not b.presentation:

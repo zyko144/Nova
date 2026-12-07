@@ -31,6 +31,9 @@
 - Mots de passe : alerte sur les mots de passe réutilisés, générateur au clic droit dans un champ, délai de reverrouillage du coffre réglable.
 - HTTPS uniquement avec exceptions mémorisées : un site sans HTTPS propose « Continuer en HTTP » (il était inaccessible avant).
 - Proxy système, aucun, manuel ou Tor (logiciel Tor requis), appliqué au démarrage ; couleur par profil.
+- Recherche dans la page (Ctrl+F, F3), capture annotée (crayon, flèche, cadre, flou, texte), Pomodoro, proposition de traduction des pages étrangères, lecteur flottant redimensionnable qui retient sa taille, import depuis Opera GX, Vivaldi et Chromium.
+- Écran partagé (deux sites dans un onglet), collections avec notes, applis latérales (WhatsApp, Discord, Messenger, Spotify, Claude, ChatGPT ; Ctrl+Maj+E), mode présentation plein écran, mode streamer.
+- Mascotte Nova sur les téléchargements terminés, lumière de l’accueil selon l’heure, extensions Nova (vos scripts .js avec @match, activables un par un).
 - Tout respecte le réglage « Animations discrètes » et celui de Windows. Navigation privée en gris.
 
 ## 4.4.1 — Écran d’import natif

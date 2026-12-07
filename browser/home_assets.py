@@ -71,6 +71,12 @@ def build_home(template,shortcuts,data):
           f'.tile{{position:relative;overflow:hidden;transition:border-color .18s,transform .18s,box-shadow .25s}}'
           f'.links a:hover .tile{{box-shadow:0 8px 24px {glow}33;border-color:{glow}99;transform:translateY(-2px)}}'
           f'.links a{{transition:color .2s}}.links a:hover{{color:#fff}}')
+    if prefs.get('dynamic_wallpaper',True):
+        # Idea 45: the home light follows the time of day.
+        import time as _t
+        hour=_t.localtime().tm_hour
+        tint='#ff7a59' if 6<=hour<11 else '#4cc9f0' if 11<=hour<17 else '#ff4d9d' if 17<=hour<21 else '#3a2bff'
+        css+=f'body:before{{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(60% 45% at 50% 105%,{tint}24,transparent 70%);z-index:0}}main{{z-index:1}}'
     if prefs.get('animations',True):
         css+=('@keyframes novaRise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}'
               'h1,p,form,.links{animation:novaRise .3s ease-out both}form{animation-delay:.04s}.links{animation-delay:.08s}'
