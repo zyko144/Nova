@@ -76,8 +76,8 @@ class DownloadRow(QWidget):
 
 class Downloads(AnchorPopup):
     def __init__(self,browser):
-        super().__init__(browser,'Téléchargements',360);self.popup_color='#202020';self.body.setContentsMargins(15,9,12,10);self.body.setSpacing(8)
-        self.setStyleSheet(self.styleSheet()+'QFrame#novaPopup{background:#202020;border:1px solid #353535;border-radius:16px}QToolButton{padding:3px;background:transparent;border:0;font-size:14px}QToolButton:hover{background:#343434}QScrollArea,QScrollArea QWidget{background:transparent}')
+        super().__init__(browser,'Téléchargements',360);self.popup_color='#202020' if browser.private else '#17111f';self.body.setContentsMargins(15,9,12,10);self.body.setSpacing(8)
+        self.setStyleSheet(self.styleSheet()+('QFrame#novaPopup{background:#202020;border:1px solid #353535;border-radius:16px}QToolButton{padding:3px;background:transparent;border:0;font-size:14px}QToolButton:hover{background:#343434}' if browser.private else 'QFrame#novaPopup{background:#17111f;border:1px solid #34254a;border-radius:16px}QToolButton{padding:3px;background:transparent;border:0;font-size:14px}QToolButton:hover{background:rgba(147,56,255,0.2)}')+'QScrollArea,QScrollArea QWidget{background:transparent}')
         header=QHBoxLayout();title=QLabel('Téléchargements');title.setStyleSheet('font-size:14px;font-weight:600;color:white');header.addWidget(title,1)
         for name,tip,callback in [('folder','Ouvrir le dossier Téléchargements',self.open_folder),('search','Rechercher un téléchargement',self.toggle_search),('menu','Plus d’options',self.options)]:
             button=QToolButton();button.setText('⋯') if name=='menu' else button.setIcon(menu_icon(name,17));button.setFixedSize(24,28);button.setToolTip(tip);button.clicked.connect(callback);header.addWidget(button)

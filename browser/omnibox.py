@@ -58,10 +58,10 @@ class Omnibox:
         from design import svg_icon
         self._omni_icons={}
         private=getattr(self,'private',False)
-        gradient=('#f2f2f4','#c9c9cf','#9a9aa3') if private else True
+        base='#cfcfd5' if private else '#d6cbe9';on='#e6e6ea' if private else '#c9a7ff'
         for name in ('install','installed','zoom','star'):
-            self._omni_icons[name]=render_svg(svg_icon(name,gradient=gradient,width=1.8))
-        filled=svg_icon('star',gradient=gradient,width=1.6).replace('fill="none"','fill="url(#g)"',1)
+            self._omni_icons[name]=render_svg(svg_icon(name,base,width=1.9))
+        filled=svg_icon('star',on,width=1.6).replace('fill="none"',f'fill="{on}"',1)
         self._omni_icons['star_on']=render_svg(filled)
         self._address_style=AddressStyle();self._address_style.setParent(self.address);self.address.setStyle(self._address_style)
         Pos=QLineEdit.ActionPosition.TrailingPosition

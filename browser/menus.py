@@ -78,7 +78,12 @@ class NovaMenu(QMenu):
     def __init__(self,parent=None,title=''):
         super().__init__(title,parent);round_popup(self,14);self.setMinimumWidth(286);self.setFont(QFont('Segoe UI',10));self.setCursor(Qt.CursorShape.ArrowCursor)
         self._menu_style=MenuStyle(QStyleFactory.create(QApplication.style().objectName()));self._menu_style.setParent(self);self.setStyle(self._menu_style)
-        self.setStyleSheet('QMenu{background:#19191d;color:#dedee5;border:1px solid #393940;border-radius:14px;padding:6px}QMenu::item{padding:9px 13px;margin:1px 2px;border-radius:6px}QMenu::item:selected{background:#303037;color:#f1f1f4}QMenu::item:disabled{color:#71717c}QMenu::separator{height:1px;background:#33333b;margin:6px 10px}QMenu::icon{padding:0;margin-left:5px}QMenu::right-arrow{width:7px;height:10px}')
+        menu_style=('QMenu{background:#19191d;color:#dedee5;border:1px solid #393940;border-radius:14px;padding:6px}QMenu::item{padding:9px 13px;margin:1px 2px;border-radius:6px}QMenu::item:selected{background:#303037;color:#f1f1f4}QMenu::item:disabled{color:#71717c}QMenu::separator{height:1px;background:#33333b;margin:6px 10px}QMenu::icon{padding:0;margin-left:5px}QMenu::right-arrow{width:7px;height:10px}')
+        owner=parent
+        while owner is not None and not hasattr(owner,'private'):owner=owner.parentWidget() if hasattr(owner,'parentWidget') else None
+        if not getattr(owner,'private',False):
+            menu_style=menu_style.replace('#19191d','#17111f').replace('#393940','#34254a').replace('#303037','rgba(147,56,255,0.22)').replace('#33333b','#2a2038').replace('#dedee5','#ece4f8').replace('#92929f','#9d8fb6')
+        self.setStyleSheet(menu_style)
     def showEvent(self,event):
         super().showEvent(event)
         from motion import fade_popup

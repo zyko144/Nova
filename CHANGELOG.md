@@ -1,10 +1,11 @@
 ## 4.5.0 — Style épuré, barre d’adresse et paramètres
 
 - Barre d’adresse façon Edge/Chrome : bouton « Installer ce site comme application » quand le site le propose (raccourci menu Démarrer et Bureau, désinstallation au même endroit), indicateur de zoom (Ctrl + / Ctrl - / Ctrl 0) et étoile des favoris qui se remplit (Ctrl+D pour ajouter ou retirer).
-- Nouvelles icônes Nova en lignes arrondies avec un dégradé violet (barre d’outils, onglets, paramètres).
+- Nouvelles icônes de la barre d’outils, style Microsoft/Google : traits pleins et réguliers, couleur unie claire.
 - Style épuré : lueurs violettes fixes et douces, bordures fines, halo sous les boutons principaux. Aucune lumière qui défile ; seulement de courts fondus au survol, au focus et à l’ouverture.
 - Paramètres refaits : surlignage collé au bord gauche, libellés plus grands avec une légère lueur, lignes alignées de 56 px, grande lumière discrète en haut de page, recherche qui filtre aussi chaque réglage.
-- Notifications refaites : carte sobre avec pastille d’icône, barre de temps (pause au survol), entrée et sortie animées.
+- Notifications refaites : carte sobre entourée d’une lueur violette douce, pastille d’icône, barre de temps (pause au survol), entrée et sortie animées.
+- Menus, panneaux (protection, téléchargements) et boîtes de dialogue au même style violet que les paramètres, halo sous les boutons principaux, anneau autour de la couleur d’accent choisie.
 - Onglet actif avec un trait néon fixe, contour lumineux de la barre d’adresse au focus, page d’accueil plus calme.
 - Plus d’avertissement « Texte non envoyé » : les onglets et la fenêtre se ferment directement.
 - Tout respecte le réglage « Animations discrètes » et celui de Windows. Navigation privée en gris.

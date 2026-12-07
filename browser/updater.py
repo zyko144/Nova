@@ -36,7 +36,7 @@ class UpdateToast(QFrame):
             from ui import neutral_style
             style=neutral_style(style)
         self.setStyleSheet(style)
-        self.setFixedWidth(380);layout=QVBoxLayout(self);layout.setContentsMargins(20,18,18,20);layout.setSpacing(9)
+        self.setFixedWidth(404);layout=QVBoxLayout(self);layout.setContentsMargins(32,28,30,32);layout.setSpacing(9)
         row=QHBoxLayout();row.setSpacing(12)
         badge=QLabel();badge.setFixedSize(36,36);badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
         badge.setPixmap(menu_icon(symbol,22,'#d0d0d4' if private else '#efe2ff').pixmap(22,22));self.badge=badge;row.addWidget(badge,0,Qt.AlignmentFlag.AlignTop)
@@ -71,18 +71,23 @@ class UpdateToast(QFrame):
         from PySide6.QtGui import QPainterPath,QLinearGradient,QPen,QBrush
         painter=QPainter(self);painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         color=accent(self.browser)
-        card=QRectF(self.rect()).adjusted(4,3,-4,-6);path=QPainterPath();path.addRoundedRect(card,16,16)
-        for spread,alpha in ((5,10),(3,16),(1.5,22)):
-            painter.setPen(QPen(QColor(0,0,0,alpha*3),spread*2));painter.setBrush(Qt.BrushStyle.NoBrush);painter.drawRoundedRect(card.translated(0,2),16,16)
+        card=QRectF(self.rect()).adjusted(14,12,-14,-16);path=QPainterPath();path.addRoundedRect(card,16,16)
+        glow=tint(color,1)
+        for step in range(12,0,-1):
+            # soft accent halo around the card (static, like a coloured box-shadow)
+            alpha=(4 if self.private else 9)*(13-step)/12
+            painter.setPen(QPen(tint(color,alpha),step*1.1));painter.setBrush(Qt.BrushStyle.NoBrush);painter.drawRoundedRect(card.translated(0,2),16+step*.5,16+step*.5)
         fill=QLinearGradient(card.topLeft(),card.bottomLeft())
         fill.setColorAt(0,QColor('#202024' if self.private else '#1a1326'));fill.setColorAt(1,QColor('#18181b' if self.private else '#130e1d'))
         painter.fillPath(path,fill);painter.save();painter.setClipPath(path)
-        blob(painter,QPointF(card.left()+40,card.top()-10),120,color,22 if self.private else 42)
+        blob(painter,QPointF(card.left()+40,card.top()-10),130,color,22 if self.private else 50)
+        top=QLinearGradient(card.topLeft(),card.topRight());top.setColorAt(0,tint(color,0));top.setColorAt(.5,tint(lighter(color,150),120 if not self.private else 60));top.setColorAt(1,tint(color,0))
+        painter.setPen(QPen(QBrush(top),1));painter.drawLine(QPointF(card.left()+30,card.top()+.5),QPointF(card.right()-30,card.top()+.5))
         if self._lifetime:
             bar=QRectF(card.left(),card.bottom()-2.5,card.width()*(1-self.progress()),2.5)
             painter.fillRect(bar,tint(lighter(color,120),170))
         painter.restore()
-        painter.setPen(QPen(tint(lighter(color,130),45 if self.private else 70),1));painter.setBrush(Qt.BrushStyle.NoBrush);painter.drawRoundedRect(card,16,16)
+        painter.setPen(QPen(tint(lighter(color,130),50 if self.private else 85),1));painter.setBrush(Qt.BrushStyle.NoBrush);painter.drawRoundedRect(card,16,16)
         b=self.badge.geometry();center=QPointF(b.center())
         painter.setPen(QPen(tint(lighter(color,130),90),1));painter.setBrush(tint(color,40 if not self.private else 25));painter.drawEllipse(center,18,18)
     def showEvent(self,event):
@@ -101,7 +106,7 @@ class UpdateToast(QFrame):
         if not self._closed_sent:self._closed_sent=True;self.closed.emit()
         super().closeEvent(event)
     def reposition(self,browser):
-        area=browser.screen().availableGeometry();point=area.bottomRight() if browser.isMinimized() else browser.mapToGlobal(browser.rect().bottomRight());self.move(max(area.left()+12,min(area.right()-self.width()-12,point.x()-self.width()-20)),max(area.top()+12,min(area.bottom()-self.height()-12,point.y()-self.height()-20)))
+        area=browser.screen().availableGeometry();point=area.bottomRight() if browser.isMinimized() else browser.mapToGlobal(browser.rect().bottomRight());self.move(max(area.left()+2,min(area.right()-self.width()-2,point.x()-self.width()-8)),max(area.top()+2,min(area.bottom()-self.height()-2,point.y()-self.height()-6)))
 
 class Updater(QObject):
     statusChanged=Signal(str)

@@ -375,9 +375,14 @@ class SettingsPage(InternalPage):
             for key,name in [('violet','Sombre violet'),('black','Noir profond')]:
                 button=QPushButton(name);button.setObjectName('theme');button.setFixedSize(145,58);button.setCheckable(True);button.setAutoExclusive(True);button.setChecked(b.data.get('preferences',{}).get('theme','violet')==key);button.clicked.connect(lambda checked=False,t=key:b.set_theme(t));row.addWidget(button)
             row.addStretch();controls.addLayout(row);controls.addWidget(text('Couleur d’accent'))
-            colors=QHBoxLayout()
+            colors=QHBoxLayout();colors.setSpacing(12);swatches=[]
+            def paint_swatches():
+                current=str(b.data['preferences'].get('accent','#9338ff')).lower()
+                for value,button in swatches:button.setStyleSheet(f'QPushButton{{background:{value};border-radius:16px;border:{"3px solid #ffffff" if value==current else "2px solid #281d38"};padding:0}}QPushButton:hover{{border:2px solid #d9c8ff}}')
+            def choose(value):b.set_accent(value);paint_swatches()
             for color in ['#9338ff','#5264ff','#11b3ec','#e535a4','#f04469','#f29932','#20bd86']:
-                btn=QPushButton();btn.setFixedSize(30,30);btn.setStyleSheet(f'background:{color};border-radius:15px;border:2px solid #281d38');btn.clicked.connect(lambda checked=False,v=color:b.set_accent(v));colors.addWidget(btn)
+                btn=QPushButton();btn.setFixedSize(32,32);btn.setCursor(Qt.CursorShape.PointingHandCursor);btn.setToolTip(color);btn.clicked.connect(lambda checked=False,v=color:choose(v));colors.addWidget(btn);swatches.append((color,btn))
+            paint_swatches()
             colors.addStretch();controls.addLayout(colors);appearance.addLayout(controls,1);c.addLayout(appearance)
             self.toggle(c,'Animations discrètes','animations',True)
             self.toggle(c,'Son discret des notifications','notification_sounds',True)

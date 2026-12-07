@@ -83,6 +83,27 @@ ICONS.update({
  'trash':'<path d="M4.5 7h15"/><path d="M9.5 4h5"/><path d="M6.5 7l.8 11.6A1.5 1.5 0 0 0 8.8 20h6.4a1.5 1.5 0 0 0 1.5-1.4L17.5 7"/><path d="M10.2 10.5v6M13.8 10.5v6"/>',
 })
 
+# Nova 4.5 toolbar icons v2: Fluent-like solid line icons, uniform colour.
+ICONS.update({
+ 'back':'<path d="M19 12H5"/><path d="M11.5 5.5 5 12l6.5 6.5"/>',
+ 'forward':'<path d="M5 12h14"/><path d="M12.5 5.5 19 12l-6.5 6.5"/>',
+ 'reload':'<path d="M18.4 9A7 7 0 1 0 19 13.5"/><path d="M19 4.8V9h-4.2"/>',
+ 'home':'<path d="M4.5 10.6 12 4.5l7.5 6.1V18a2 2 0 0 1-2 2h-3v-5.2h-5V20h-3a2 2 0 0 1-2-2Z"/>',
+ 'star':'<path d="M12 4.2l2.3 4.7 5.2.75-3.75 3.65.9 5.15L12 16.03l-4.65 2.42.9-5.15L4.5 9.65l5.2-.75Z"/>',
+ 'download':'<path d="M12 4.5v10"/><path d="m7.8 10.6 4.2 4.2 4.2-4.2"/><path d="M5 19.5h14"/>',
+ 'extensions':'<path d="M9.5 5.5a2.5 2.5 0 0 1 5 0V7h3a1.5 1.5 0 0 1 1.5 1.5v3h-1.5a2.5 2.5 0 0 0 0 5H19v2a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 18.5v-10A1.5 1.5 0 0 1 6.5 7h3Z"/>',
+ 'profile':'<circle cx="12" cy="8.6" r="3.6"/><path d="M4.8 19.5c1-3.6 3.8-5.4 7.2-5.4s6.2 1.8 7.2 5.4"/>',
+ 'settings':'<circle cx="12" cy="12" r="6.4"/><circle cx="12" cy="12" r="2.6"/><path stroke-width="2.6" d="M18.84 14.83L20.68 15.60M14.83 18.84L15.60 20.68M9.17 18.84L8.40 20.68M5.16 14.83L3.32 15.60M5.16 9.17L3.32 8.40M9.17 5.16L8.40 3.32M14.83 5.16L15.60 3.32M18.84 9.17L20.68 8.40"/>',
+ 'menu':'<path d="M5 7h14M5 12h14M5 17h14"/>',
+ 'plus':'<path d="M12 5.5v13M5.5 12h13"/>',
+ 'close':'<path d="m7 7 10 10M17 7 7 17"/>',
+ 'min':'<path d="M6.5 12h11"/>',
+ 'max':'<rect x="6" y="6" width="12" height="12" rx="2.2"/>',
+ 'search':'<circle cx="10.8" cy="10.8" r="5.8"/><path d="m15.2 15.2 4.3 4.3"/>',
+ 'video':'<rect x="3.8" y="6" width="16.4" height="12" rx="3"/><path d="M10.4 9.6v4.8l4-2.4Z" fill="currentColor"/>',
+ 'shield':'<path d="M12 4 5.5 6.4v5c0 4 2.8 6.9 6.5 8.6 3.7-1.7 6.5-4.6 6.5-8.6v-5Z"/><path d="m9.2 12 2 2 3.8-3.9"/>',
+})
+
 GRADIENT_STOPS=('#efe4ff','#c49bff','#8f5cf0')
 
 def svg_icon(name,color='#c6b9ed',gradient=False,width=1.75):
@@ -92,7 +113,8 @@ def svg_icon(name,color='#c6b9ed',gradient=False,width=1.75):
         a,b,c=gradient if isinstance(gradient,tuple) else GRADIENT_STOPS
         defs=f'<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="{a}"/><stop offset=".55" stop-color="{b}"/><stop offset="1" stop-color="{c}"/></linearGradient></defs>'
         stroke='url(#g)'
-    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{stroke}" stroke-width="{width}" stroke-linecap="round" stroke-linejoin="round">{defs}{ICONS[name]}</svg>'
+    body=ICONS[name].replace('currentColor',color if not gradient else 'url(#g)')
+    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{stroke}" stroke-width="{width}" stroke-linecap="round" stroke-linejoin="round">{defs}{body}</svg>'
 
 BACKGROUND = '''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1672 830" preserveAspectRatio="none"><defs>
 <linearGradient id="r" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#05030c"/><stop offset=".65" stop-color="#160a41"/><stop offset=".86" stop-color="#7925ff"/><stop offset="1" stop-color="#100924"/></linearGradient>

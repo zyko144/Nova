@@ -18,8 +18,7 @@ def generated_icon(name,size=24,private=False):
         from design import svg_icon,ICONS
         symbol='shield' if name=='vpn' else name
         if symbol not in ICONS:return QIcon()
-        gradient=('#f2f2f4','#c9c9cf','#9a9aa3') if private else True
-        renderer=QSvgRenderer(QByteArray(svg_icon(symbol,gradient=gradient,width=1.8).encode()))
+        renderer=QSvgRenderer(QByteArray(svg_icon(symbol,'#d9d9de' if private else '#e4dcf3',width=1.9).encode()))
         icon=QIcon()
         for density in (1,2):
             pixmap=QPixmap(size*density,size*density);pixmap.fill(Qt.GlobalColor.transparent)
@@ -28,7 +27,7 @@ def generated_icon(name,size=24,private=False):
         _icons[key]=icon
     return _icons[key]
 
-DIALOG_STYLE="""QDialog{background:#17171b;color:#eeeeef;border:1px solid #3a3a43;border-radius:12px}QLabel{color:#aaaab5;background:transparent;font-size:13px}QLabel#heading{color:#f0f0f2;font-size:21px;font-weight:600}QLineEdit{background:#101013;color:#e6e6eb;border:1px solid #3b3b44;border-radius:8px;padding:10px;font-size:14px;min-width:250px}QLineEdit:focus{border-color:#9779d1}QPushButton{background:#27272e;color:#dedee5;border:1px solid #42424c;border-radius:7px;padding:8px 14px;font-size:12px}QPushButton:hover{background:#34343d;border-color:#686875}QPushButton#primary{background:#7956bb;color:white;border:0}QPushButton#quiet{background:transparent;border:0;padding:6px;color:#b7b7c2}QPlainTextEdit{background:#111114;color:#dddde2;border:1px solid #3c3c43;border-radius:8px;padding:10px}QCheckBox{color:#bbbcc4;font-size:12px}"""
+DIALOG_STYLE="""QDialog{background:#17171b;color:#eeeeef;border:1px solid #3a3a43;border-radius:12px}QLabel{color:#aaaab5;background:transparent;font-size:13px}QLabel#heading{color:#f0f0f2;font-size:21px;font-weight:600}QLineEdit{background:#100b1a;color:#ece4f8;border:1px solid #33244a;border-radius:10px;padding:10px;font-size:14px;min-width:250px}QLineEdit:focus{border-color:#9b6cf0}QPushButton{background:#22192f;color:#ece4f8;border:1px solid #3d2c57;border-radius:10px;padding:8px 16px;font-size:13px}QPushButton:hover{background:#2e2142;border-color:#9b6cf0}QPushButton#primary{background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #7c3dff,stop:1 #a15cff);color:white;border:0;font-weight:600}QPushButton#primary:hover{background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #8d52ff,stop:1 #b679ff)}QPushButton#quiet{background:transparent;border:0;padding:6px;color:#b7b7c2}QPlainTextEdit{background:#111114;color:#dddde2;border:1px solid #3c3c43;border-radius:8px;padding:10px}QCheckBox{color:#bbbcc4;font-size:12px}"""
 
 class NovaDialog(QDialog):
     def __init__(self,parent,title,subtitle='',symbol=None):
@@ -51,11 +50,20 @@ class NovaDialog(QDialog):
         row=QHBoxLayout();row.addStretch()
         no=QPushButton(cancel);no.clicked.connect(self.reject);row.addWidget(no)
         yes=QPushButton(accept);yes.setObjectName('primary');yes.clicked.connect(self.accept);row.addWidget(yes)
+        from glow import soft_halo,find_browser
+        soft_halo(yes,find_browser(self.parentWidget()),80,18,3)
         self.body.addLayout(row);return yes
     def mousePressEvent(self,event):
         if event.position().y()<60 and self.windowHandle():self.windowHandle().startSystemMove()
     def paintEvent(self,event):
-        painter=QPainter(self);painter.setRenderHint(QPainter.RenderHint.Antialiasing);painter.setPen(QColor('#414147'));painter.setBrush(QColor('#202020'));painter.drawRoundedRect(self.rect().adjusted(0,0,-1,-1),18,18)
+        painter=QPainter(self);painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        private=bool(getattr(self.parentWidget(),'private',False))
+        from glow import accent,blob,find_browser
+        from PySide6.QtGui import QLinearGradient,QPainterPath
+        r=QRectF(self.rect()).adjusted(0,0,-1,-1);path=QPainterPath();path.addRoundedRect(r,18,18)
+        fill=QLinearGradient(r.topLeft(),r.bottomLeft());fill.setColorAt(0,QColor('#222226' if private else '#1b1428'));fill.setColorAt(1,QColor('#1c1c1f' if private else '#140f1e'))
+        painter.fillPath(path,fill);painter.save();painter.setClipPath(path);blob(painter,QPoint(60,-20),160,accent(find_browser(self.parentWidget())),20 if private else 40);painter.restore()
+        painter.setPen(QColor('#414147' if private else '#3a2a52'));painter.setBrush(Qt.BrushStyle.NoBrush);painter.drawRoundedRect(r,18,18)
     def showEvent(self,event):
         super().showEvent(event)
         from motion import fade_popup
