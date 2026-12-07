@@ -339,11 +339,15 @@ class Welcome(QWidget):
         self.skip.clicked.connect(self.skip_step)
         self.next=GradientButton('Continuer')
         self.next.clicked.connect(self.advance)
+        self.skip_all=QPushButton('Tout passer');self.skip_all.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.skip_all.setStyleSheet('QPushButton{background:transparent;border:0;color:#b9a8d6;font-size:14px;padding:10px 14px}QPushButton:hover{color:#ffffff;text-decoration:underline}')
+        self.skip_all.clicked.connect(self.finish)
+        footer.addWidget(self.skip_all)
         footer.addWidget(self.skip)
         footer.addWidget(self.next)
         root.addLayout(footer)
         self.progress_bar=QProgressBar()
-        self.progress_bar.setRange(0,4)
+        self.progress_bar.setRange(0,3)
         self.progress_bar.setTextVisible(False)
         self.progress_bar.setFixedHeight(4)
         root.addWidget(self.progress_bar)
@@ -369,7 +373,7 @@ class Welcome(QWidget):
                 self.step_opacity.setOpacity(1)
             self.rendered_step=self.step
         rows=[('Bienvenue dans <span style="color:#b596ff">Nova.</span>','Vos sites, vos habitudes. Un navigateur sombre et simple, avec les outils utiles à portée de main.','Commencer'),('Vos données, <span style="color:#b596ff">votre Nova.</span>','Retrouvez vos favoris, votre historique et vos identifiants.','Importer'),('Votre compte.<br><span style="color:#b596ff">Votre identité.</span>','Connectez Google pour retrouver votre nom et votre photo dans Nova. Les identifiants des sites s’importent séparément.','Continuer avec Google'),('Prêt pour<br><span style="color:#b596ff">la suite.</span>','Onglets en pause, téléchargements suivis et réglages compacts. Tout reste accessible depuis le menu Nova.','Personnaliser Nova')]
-        title,description,action=rows[self.step];self.setAccessibleName(('Bienvenue dans Nova','Vos données, votre Nova','Votre compte Google','Nova est prêt')[self.step]);self.setAccessibleDescription(description);self.title.setText(title);self.description.setText(description);self.action.setText(action);self.action.setVisible(self.step!=1);self.import_panel.setVisible(self.step==1);self.progress.setText(f'Étape {self.step+1} sur 4');self.progress_bar.setValue(self.step+1);self.next.setText('Entrer dans Nova' if self.step==3 else 'Continuer');self.next.setVisible(self.step in (2,3) or self.step==1 and self.import_panel.imported);self.skip.setVisible(self.step<3 and not (self.step==1 and self.import_panel.imported));self.skip.setText('Continuer sans importer →' if self.step==1 and self.confirm_skip else 'Ignorer cette étape →');self.note.setText(('Import possible plus tard. Cliquez encore pour continuer sans importer.' if self.width()<1100 else 'Vous pourrez importer plus tard dans les paramètres. Cliquez encore pour continuer sans importer.') if self.step==1 and self.confirm_skip and not self.import_panel.imported else '');self.note.setVisible(bool(self.note.text()));self.update_title_size()
+        title,description,action=rows[self.step];self.setAccessibleName(('Bienvenue dans Nova','Vos données, votre Nova','Votre compte Google','Nova est prêt')[self.step]);self.setAccessibleDescription(description);self.title.setText(title);self.description.setText(description);self.action.setText(action);self.action.setVisible(self.step!=1);self.import_panel.setVisible(self.step==1);self.progress.setText(f'Étape {min(3,self.step+1)} sur 3');self.progress_bar.setValue(self.step+1);self.next.setText('Entrer dans Nova' if self.step==3 else 'Continuer');self.next.setVisible(self.step in (2,3) or self.step==1 and self.import_panel.imported);self.skip.setVisible(self.step<3 and not (self.step==1 and self.import_panel.imported));self.skip.setText('Continuer sans importer →' if self.step==1 and self.confirm_skip else 'Ignorer cette étape →');self.note.setText(('Import possible plus tard. Cliquez encore pour continuer sans importer.' if self.width()<1100 else 'Vous pourrez importer plus tard dans les paramètres. Cliquez encore pour continuer sans importer.') if self.step==1 and self.confirm_skip and not self.import_panel.imported else '');self.note.setVisible(bool(self.note.text()));self.update_title_size()
     def perform(self):
         if self.step==0:self.advance()
         elif self.step==1:self.import_panel.show()
@@ -382,12 +386,11 @@ class Welcome(QWidget):
     def signed_in(self,email):
         if email:self.login_button.setText('Connecté');self.note.setText('Connecté à Google · '+email);self.note.show()
     def advance(self):
-        if self.step==1 and not self.confirm_skip and not self.import_panel.imported:self.confirm_skip=True;self.render();return
-        if self.step==3:self.finish();return
+        # Point 12: shorter first run, no double confirmation, no final "ready" page.
+        if self.step>=2:self.finish();return
         if self.step==1 and not self.import_panel.imported:self.import_panel.cancelled.set()
         self.step+=1;self.confirm_skip=False;self.render()
     def skip_step(self):
-        if self.step==1 and not self.confirm_skip and not self.import_panel.imported:self.confirm_skip=True;self.render();return
         self.advance()
     def finish(self):
         browser=self.browser

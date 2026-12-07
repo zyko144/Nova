@@ -168,6 +168,9 @@ class NovaTabBar(QTabBar):
                 from glow import accent
                 bar=QRectF(pill.left()+14,pill.bottom()-2,max(.08,progress/100)*(pill.width()-28),2)
                 painter.setPen(Qt.PenStyle.NoPen);painter.setBrush(accent(self.browser).lighter(120));painter.drawRoundedRect(bar,1,1)
+            group=getattr(view,'_group',None) if view is not None else None
+            if group:
+                painter.setPen(Qt.PenStyle.NoPen);painter.setBrush(QColor(group[1]));painter.drawRoundedRect(QRectF(pill.left()+12,pill.top()+1,pill.width()-24,2.5),1.2,1.2)
             pinned=bool(view is not None and getattr(view,'_pinned',False));narrow=rect.width()<85
             close=self.tabButton(i,QTabBar.ButtonPosition.RightSide)
             if close:close.setVisible(not pinned and (not narrow or selected))

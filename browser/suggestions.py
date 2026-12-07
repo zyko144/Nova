@@ -31,14 +31,19 @@ class SuggestionDelegate(QStyledItemDelegate):
         elif label.startswith('YouTube : '):title=label[10:];detail='Rechercher sur YouTube';symbol='video'
         elif label.startswith('Reprendre : '):title=label[12:];detail='Recherche récente';symbol='reload'
         elif label.startswith('IA : '):title=label[5:];detail='';symbol='search'
+        elif label.startswith('Onglet : '):title=label[9:];detail=urlsplit(url).netloc;symbol='tabs'
         else:title=label.rsplit(' · ',1)[0];detail=urlsplit(url).netloc+urlsplit(url).path.rstrip('/')
+        browser=self.helper.browser
+        category='Onglet ouvert' if label.startswith('Onglet : ') else 'Recherche' if symbol in ('search','video','reload') else 'Favori' if any(b.get('url')==url for b in browser.data.get('bookmarks',[])) else 'Historique'
+        favicon=getattr(browser,'favicons',{}).get(urlsplit(url).netloc.lower().removeprefix('www.')) if category in ('Onglet ouvert','Favori','Historique') else None
         painter.save();painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         if option.state & (QStyle.StateFlag.State_Selected|QStyle.StateFlag.State_MouseOver):
             painter.setPen(Qt.PenStyle.NoPen);painter.setBrush(QColor('#251733'));painter.drawRoundedRect(QRectF(rect).adjusted(3,3,-3,-3),9,9)
-        painter.drawPixmap(rect.x()+16,rect.y()+17,generated_icon(symbol,20).pixmap(20,20))
-        painter.setFont(QFont('Segoe UI',10));painter.setPen(QColor('#eee6f6'));title=painter.fontMetrics().elidedText(title,Qt.TextElideMode.ElideRight,max(20,rect.width()-85));painter.drawText(QRect(rect.x()+49,rect.y()+7,rect.width()-85,22),Qt.AlignmentFlag.AlignVCenter,title)
-        painter.setFont(QFont('Segoe UI',9));painter.setPen(QColor('#9685a7'));detail=painter.fontMetrics().elidedText(detail,Qt.TextElideMode.ElideRight,max(20,rect.width()-85));painter.drawText(QRect(rect.x()+49,rect.y()+29,rect.width()-85,17),Qt.AlignmentFlag.AlignVCenter,detail)
-        painter.setPen(QColor('#79678d'));painter.drawText(rect.adjusted(0,0,-14,0),Qt.AlignmentFlag.AlignVCenter|Qt.AlignmentFlag.AlignRight,'↗');painter.restore()
+        if favicon is not None and not favicon.isNull():painter.drawPixmap(rect.x()+16,rect.y()+17,favicon.pixmap(20,20))
+        else:painter.drawPixmap(rect.x()+16,rect.y()+17,generated_icon(symbol,20).pixmap(20,20))
+        painter.setFont(QFont('Segoe UI',10));painter.setPen(QColor('#eee6f6'));title=painter.fontMetrics().elidedText(title,Qt.TextElideMode.ElideRight,max(20,rect.width()-150));painter.drawText(QRect(rect.x()+49,rect.y()+7,rect.width()-85,22),Qt.AlignmentFlag.AlignVCenter,title)
+        painter.setFont(QFont('Segoe UI',9));painter.setPen(QColor('#9685a7'));detail=painter.fontMetrics().elidedText(detail,Qt.TextElideMode.ElideRight,max(20,rect.width()-150));painter.drawText(QRect(rect.x()+49,rect.y()+29,rect.width()-85,17),Qt.AlignmentFlag.AlignVCenter,detail)
+        painter.setFont(QFont('Segoe UI',8));painter.setPen(QColor('#8e7ca3'));painter.drawText(rect.adjusted(0,0,-16,0),Qt.AlignmentFlag.AlignVCenter|Qt.AlignmentFlag.AlignRight,category);painter.restore()
 
 class AddressSuggestions:
     def __init__(self,browser):
@@ -52,7 +57,9 @@ class AddressSuggestions:
         browser.address.setCompleter(self.completer);browser.address.textEdited.connect(self.update);self.completer.activated[QModelIndex].connect(self.choose_index)
     def update(self,value):
         if self.browser.presentation:self.completer.popup().hide();return
-        items=suggestions(value,self.browser.data);self.items=items;self.destinations=dict(items);self.model.setStringList([label for label,url in items])
+        items=self.open_tabs(value)+suggestions(value,self.browser.data)
+        items=items[:-2][:4]+items[-2:] if len(items)>2 else items
+        self.items=items;self.destinations=dict(items);self.model.setStringList([label for label,url in items])
         self.completer.setCompletionPrefix('')
         if items:
             width=max(300,min(660,self.browser.address.width()));popup=self.completer.popup();popup.setMinimumWidth(width);popup.setMaximumWidth(width);popup.setFixedHeight(len(items)*54+12);self.completer.complete(QRect(0,0,width,self.browser.address.height()))
@@ -67,9 +74,29 @@ class AddressSuggestions:
         self.items=(base[:-2][:1]+proposals[:3]+base[-2:])[:6];self.destinations=dict(self.items);self.model.setStringList([label for label,url in self.items]);self.completer.popup().setFixedHeight(len(self.items)*54+12)
     def choose_index(self,index):
         if index.isValid() and index.row()<len(self.items):self.choose(*self.items[index.row()])
+    def open_tabs(self,value):
+        """Point 49: already-open tabs come first and switch instead of reloading."""
+        query=value.strip().casefold();found=[]
+        if len(query)<2 or self.browser.presentation:return found
+        tabs=self.browser.tabs
+        for i in range(tabs.count()):
+            view=tabs.widget(i)
+            if view is self.browser.current() or not hasattr(view,'url'):continue
+            try:url=view.url().toString();title=view.title() or url
+            except RuntimeError:continue
+            if url.startswith(('http://','https://')) and (query in url.casefold() or query in title.casefold()):
+                found.append(('Onglet : '+title[:55],url))
+            if len(found)==2:break
+        return found
     def choose(self,label,url=None):
         from PySide6.QtCore import QUrl
         target=url or self.destinations.get(label)
+        if target and label.startswith('Onglet : '):
+            tabs=self.browser.tabs
+            for i in range(tabs.count()):
+                view=tabs.widget(i)
+                if hasattr(view,'url') and view.url().toString()==target:
+                    self.ignore_return=True;tabs.setCurrentIndex(i);QTimer.singleShot(0,self.clear_return);return
         if target:
             self.ignore_return=True;self.browser.address.setText(target);self.browser.navigate(QUrl(target));QTimer.singleShot(0,self.clear_return)
     def clear_return(self):self.ignore_return=False

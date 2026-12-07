@@ -107,6 +107,40 @@ class NovaMenu(QMenu):
         color=__import__('ui').ink(owner,'#d6cbe9').name() if owner is not None and not getattr(owner,'private',False) else '#c9c9d2'
         menu.setIcon(menu_icon(symbol,22,color));self.addMenu(menu);return menu
 
+def day_label(stamp):
+    """Point 47: history grouped by day."""
+    import time
+    if not stamp:return 'Plus tôt'
+    today=time.localtime();day=time.localtime(stamp)
+    delta=(time.mktime((today.tm_year,today.tm_mon,today.tm_mday,0,0,0,0,0,-1))-time.mktime((day.tm_year,day.tm_mon,day.tm_mday,0,0,0,0,0,-1)))//86400
+    return 'Aujourd’hui' if delta<=0 else 'Hier' if delta==1 else 'Cette semaine' if delta<7 else 'Plus tôt'
+
+def fill_list_menu(b,sub,data_key):
+    """Point 18: a search field at the top of Favoris / Historique."""
+    from PySide6.QtWidgets import QLineEdit,QWidgetAction
+    from urllib.parse import urlsplit
+    field=QLineEdit();field.setPlaceholderText('Rechercher…');field.setClearButtonEnabled(True)
+    field.setStyleSheet(__import__('ui').styled('QLineEdit{background:#100b1a;color:#ece4f8;border:1px solid #33244a;border-radius:9px;padding:7px 10px;margin:4px 6px 6px 6px;font-size:13px}QLineEdit:focus{border-color:#9b6cf0}',b))
+    holder=QWidgetAction(sub);holder.setDefaultWidget(field);sub.addAction(holder)
+    entries=[]
+    items=b.data[data_key][:150]
+    current=None
+    for item in items:
+        if data_key=='history':
+            label=day_label(item.get('time'))
+            if label!=current:current=label;entries.append((sub.section(label),''))
+        text=(item.get('title') or item['url'])[:55]
+        action=sub.entry(text+'  ·  '+urlsplit(item['url']).netloc,'page',lambda url=item['url']:b.new_tab(QUrl(url)))
+        entries.append((action,(text+' '+item['url']).casefold()))
+    if not items:sub.entry('Aucun élément','page',enabled=False)
+    def filter_entries(value):
+        query=value.casefold().strip()
+        for action,haystack in entries:
+            if haystack:action.setVisible(not query or query in haystack)
+            else:action.setVisible(not query)
+    field.textChanged.connect(filter_entries)
+    sub.aboutToShow.connect(lambda:field.setFocus())
+
 def build_main_menu(browser):
     b=browser;menu=NovaMenu(b);menu.setMinimumWidth(326)
     menu.section('Navigation')
@@ -116,8 +150,7 @@ def build_main_menu(browser):
     if not b.presentation:
         for title,data_key,symbol in [('Favoris','bookmarks','star'),('Historique','history','history')]:
             sub=menu.submenu(title,symbol)
-            for item in b.data[data_key][:40]:sub.entry(item['title'][:55] or item['url'],'page',lambda url=item['url']:b.new_tab(QUrl(url)))
-            if not b.data[data_key]:sub.entry('Aucun élément','page',enabled=False)
+            fill_list_menu(b,sub,data_key)
     menu.section('Outils')
     if hasattr(b,'yoru'):menu.entry('YORU · Regarder ensemble','video',b.yoru.show,'Ctrl+Maj+Y')
     page=menu.submenu('Outils de la page','page')

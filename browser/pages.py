@@ -412,6 +412,12 @@ class SettingsPage(InternalPage):
             frame,c=card('Onglets');layout.addWidget(frame)
             self.toggle(c,'Afficher les icônes des onglets','tab_icons',True,b.update_tab_style)
             self.toggle(c,'Onglets compacts','compact_tabs',False,b.update_tab_style)
+            vertical=Toggle();bind_preference(b,vertical,'vertical_tabs',False,b.set_vertical_tabs)
+            preference_row(c,'Onglets verticaux','Liste des onglets sur le côté gauche, comme Edge.',vertical)
+            if not b.private:
+                bookmarks=Toggle();bind_preference(b,bookmarks,'bookmarks_bar',False,lambda on:(b.build_bookmarks_bar() if on else (b.bookmarks_bar.hide() if b.bookmarks_bar else None)))
+                preference_row(c,'Barre de favoris','Vos favoris sous la barre d’adresse (Ctrl+Maj+B).',bookmarks)
+            c.addWidget(text('Clic droit sur un onglet : dupliquer, grouper, copier en Markdown, fermer les autres. Ctrl+Maj+T rouvre le dernier onglet fermé, Ctrl+K ouvre la palette de commandes.'))
             action(c,'Ouvrir un nouvel onglet',b.new_tab)
             action(c,'Mettre en veille les onglets classiques inactifs',b.sleep_tabs)
         elif index==2:

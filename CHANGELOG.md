@@ -16,6 +16,11 @@
 - Liens vers des applications (claude://, mailto:, discord://…) proposés à l’ouverture au lieu d’être ignorés ; fenêtres de connexion (OAuth) ouvertes même après un chargement ; cadres blob:/data: autorisés.
 - Mode optimisé (Performances) : animations coupées, onglets endormis plus vite, cache réduit, mémoire limitée au prochain démarrage.
 - Par défaut, les onglets inactifs sont gelés puis libérés de la mémoire (délai réglable, jamais pour un onglet qui joue du son, partage la caméra ou est dans Yoru) ; onglets endormis grisés. Animations de Yoru arrêtées quand le panneau est caché.
+- Onglets verticaux (option), groupes d’onglets colorés, aperçu au survol plus rapide avec miniature, barre de favoris (Ctrl+Maj+B).
+- Clic droit sur un onglet : recharger, dupliquer, copier le lien ou en Markdown, grouper, fermer les autres ou ceux de droite ; Ctrl+Maj+T rouvre le dernier onglet fermé.
+- Palette de commandes Ctrl+K (onglets, favoris, historique, réglages, actions), recherche dans les menus Favoris et Historique, historique groupé par jour.
+- Suggestions de la barre d’adresse avec favicon et catégorie (onglet ouvert, favori, historique, recherche) ; un onglet déjà ouvert est rouvert au lieu d’être rechargé.
+- Les liens ouverts dans un nouvel onglet arrivent à côté de l’onglet actif ; première ouverture plus courte avec « Tout passer ».
 - Tout respecte le réglage « Animations discrètes » et celui de Windows. Navigation privée en gris.
 
 ## 4.4.1 — Écran d’import natif

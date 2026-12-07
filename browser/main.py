@@ -126,9 +126,10 @@ class NovaWebView(QWebEngineView):
 from features import Features
 from omnibox import Omnibox
 from performance import Performance,startup_flags
+from tabs_extra import Tabs
 from security import upgrade_http,suspicious
 
-class Browser(Omnibox,Performance,Features,QMainWindow):
+class Browser(Omnibox,Performance,Tabs,Features,QMainWindow):
     searchStatus=Signal(str)
     preferenceChanged=Signal(str,object)
     def __init__(self,private=False,isolated=False):
@@ -264,6 +265,7 @@ class Browser(Omnibox,Performance,Features,QMainWindow):
         self.previous_session=self.data.get('session',{});self._session_ready=False
         self.setup_feature_ui()
         self.init_performance()
+        self.init_tabs_extra()
         QTimer.singleShot(0,self.start_session)
     def save(self):
         self._save_timer.stop()
@@ -295,9 +297,12 @@ class Browser(Omnibox,Performance,Features,QMainWindow):
         self.tabs.blockSignals(True);self.tabs.tabBar().moveTab(old,new)
         if selected is not None:self.tabs.setCurrentWidget(selected)
         self.tabs.blockSignals(False);self.tab_changed()
+        if hasattr(self,'schedule_vertical'):self.schedule_vertical()
     def tab_changed(self,*args):
         if hasattr(self,'mark_active'):
+            if hasattr(self,'capture_preview'):self.capture_preview(getattr(self,'_active_view',None))
             self.mark_active(getattr(self,'_active_view',None));self.mark_active(self.current())
+            self.schedule_vertical()
         current=self.current();previous=self._active_view
         if previous is not current:
             if getattr(self,'_video_fullscreen_active',False):self.exit_video_fullscreen(previous)
@@ -819,9 +824,13 @@ class Browser(Omnibox,Performance,Features,QMainWindow):
         page.certificateError.connect(lambda error:error.rejectCertificate())
         page.renderProcessTerminated.connect(lambda *args:self.statusBar().showMessage('Onglet interrompu : rechargez la page.'))
         self.top_tabs.blockSignals(True)
-        index=self.top_tabs.addTab(getattr(self,'private_icon',icon('logo')),'Navigation privée' if self.private else 'Nouvel onglet');self.top_tabs.setTabData(index,view);self.decorate_tab(index)
+        # Point 50: links and popups open next to the current tab; Ctrl+T goes last.
+        position=self.tabs.currentIndex()+1 if (popup or isinstance(url,QUrl)) and self.tabs.count() else self.tabs.count()
+        while position<self.tabs.count() and getattr(self.tabs.widget(position),'_opened_from',None) is self.current():position+=1
+        index=self.top_tabs.insertTab(position,getattr(self,'private_icon',icon('logo')),'Navigation privée' if self.private else 'Nouvel onglet');self.top_tabs.setTabData(index,view);self.decorate_tab(index)
         self.top_tabs.blockSignals(False)
-        self.tabs.addTab(view,'Nouvel onglet'); self.tabs.setCurrentWidget(view)
+        view._opened_from=self.current() if (popup or isinstance(url,QUrl)) else None
+        self.tabs.insertTab(position,view,'Nouvel onglet'); self.tabs.setCurrentWidget(view)
         view.titleChanged.connect(lambda title:self.title(view,title))
         view.iconChanged.connect(lambda image:self.tab_favicon(view,image))
         view.urlChanged.connect(lambda u:self.page_url_changed(view))
@@ -864,6 +873,7 @@ class Browser(Omnibox,Performance,Features,QMainWindow):
         self.exit_video_fullscreen(view)
         self.revoke_site(view)
         view._closing=True
+        if hasattr(self,'remember_closed'):self.remember_closed(view)
         hidden=getattr(view,'forward_media',None)
         if hidden is not None:hidden.stop();hidden.deleteLater();view.forward_media=None
         # Keep the stack populated before removing its last native surface.
@@ -879,6 +889,7 @@ class Browser(Omnibox,Performance,Features,QMainWindow):
         elif isinstance(view,InternalPage):view.deleteLater()
         elif view: view.page().deleteLater(); view.deleteLater()
         if not self.tabs.count(): self.new_tab()
+        if hasattr(self,'schedule_vertical'):self.schedule_vertical()
     def tab_loading(self,view,value):
         """Point 13: thin progress line drawn under the tab while a page loads."""
         view._load_progress=value
@@ -904,13 +915,18 @@ class Browser(Omnibox,Performance,Features,QMainWindow):
         if index>=0:
             self.tabs.setTabText(index,title[:28] or 'Nouvel onglet'); self.tabs.setTabToolTip(index,title)
             self.top_tabs.setTabText(index,title[:28] or 'Nouvel onglet'); self.top_tabs.setTabToolTip(index,'' if self.presentation else title)
+            if hasattr(self,'schedule_vertical'):self.schedule_vertical()
     def tab_favicon(self,view,image):
         if self.presentation:return
         index=self.tabs.indexOf(view)
         if index>=0:
             value=image if not image.isNull() else icon('logo')
             self.tabs.setTabIcon(index,value);self.top_tabs.setTabIcon(index,value)
-        if not image.isNull() and not self.private:self.remember_shortcut_icon(view.url().host(),image.pixmap(64,64).toImage())
+            if hasattr(self,'schedule_vertical'):self.schedule_vertical()
+        if not image.isNull() and not self.private:
+            self.remember_shortcut_icon(view.url().host(),image.pixmap(64,64).toImage())
+            if not hasattr(self,'favicons'):self.favicons={}
+            self.favicons[view.url().host().lower().removeprefix('www.')]=image
     def capture_credentials(self,view,payload):
         if self.vault is None or not isinstance(payload,dict):return
         origin=secure_origin(view.url().toString())
@@ -1021,9 +1037,10 @@ class Browser(Omnibox,Performance,Features,QMainWindow):
             view._nova_suspended=False;self.pause_view(view)
         url=view.url().toString()
         if not self.private and url.startswith(('https://','http://')) and not (self.search and url.startswith(self.search.base)):
-            self.data['history']=([{'title':view.title(),'url':url}]+[entry for entry in self.data['history'] if entry.get('url')!=url])[:300];self.schedule_save()
+            self.data['history']=([{'title':view.title(),'url':url,'time':int(time.time())}]+[entry for entry in self.data['history'] if entry.get('url')!=url])[:300];self.schedule_save()
         self.statusBar().showMessage('Prêt',2000)
         if isinstance(view,QWebEngineView):self.detect_installable(view)
+        if isinstance(view,QWebEngineView) and hasattr(self,'capture_preview'):QTimer.singleShot(1500,lambda v=view:self.capture_preview(v) if v is self.current() else None)
         if self.current() is view:
             self.sync()
             self.animate_page_arrival()
@@ -1045,6 +1062,7 @@ class Browser(Omnibox,Performance,Features,QMainWindow):
             self.data['bookmarks'].append({'title':self.current().title(),'url':url}); self.save()
             self.updater.notify('Ajouté aux favoris',self.current().title() or url,symbol='star')
         self.refresh_address_actions()
+        if hasattr(self,'refresh_bookmarks_bar'):self.refresh_bookmarks_bar()
     def download(self,item):
         if self._private_locked:item.cancel();return
         path,_=QFileDialog.getSaveFileName(self,'Enregistrer le téléchargement',str(Path.home()/'Downloads'/Path(item.downloadFileName()).name))
