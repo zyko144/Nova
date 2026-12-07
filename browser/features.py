@@ -3,7 +3,7 @@ import json,time,tempfile,shutil
 from pathlib import Path
 from urllib.parse import quote,urlsplit
 from PySide6.QtCore import Qt,QTimer,QUrl,QEvent,QSize,QByteArray,QRectF
-from PySide6.QtGui import QAction,QKeySequence,QIcon,QPixmap,QPainter,QColor
+from PySide6.QtGui import QAction,QKeySequence,QIcon,QPixmap,QPainter,QColor,QPen
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (QApplication,QLabel,QPushButton,QPlainTextEdit,QHBoxLayout,QVBoxLayout,QWidget,QMenu,QFileDialog,QTableWidget,QTableWidgetItem,QHeaderView)
 from PySide6.QtWebEngineCore import QWebEnginePage
@@ -19,11 +19,16 @@ class ShieldHalo(NeonSurface):
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self.setGeometry(button.rect())
 
+    def showEvent(self,event):
+        # Static outline: no rotating light.
+        QWidget.showEvent(self,event)
+
     def paintEvent(self,event):
         painter=QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         outline=QRectF(self.rect()).adjusted(3,3,-3,-3)
-        painter.setPen(self.neon_pen(outline.center(),1.2))
+        from glow import accent,tint
+        painter.setPen(QPen(tint(accent(self.browser),90),1.1))
         painter.drawRoundedRect(outline,9,9)
 
 

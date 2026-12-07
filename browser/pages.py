@@ -45,10 +45,10 @@ def section(layout,title,description=''):
 
 def preference_row(layout,title,description,control):
     control.setAccessibleName(title);control.setAccessibleDescription(description)
-    row=QWidget();row.setObjectName('preferenceRow');h=QHBoxLayout(row);h.setContentsMargins(20,15,20,15);h.setSpacing(22);labels=QVBoxLayout();labels.setSpacing(4);name=text(title);name.setObjectName('rowName');name.setStyleSheet('color:#f1ebfa;font-size:15px;font-weight:500');labels.addWidget(name)
+    row=QWidget();row.setObjectName('preferenceRow');h=QHBoxLayout(row);h.setContentsMargins(20,12,20,12);h.setSpacing(22);labels=QVBoxLayout();labels.setSpacing(4);name=text(title);name.setObjectName('rowName');name.setStyleSheet('color:#f1ebfa;font-size:15px;font-weight:500');labels.addWidget(name)
     if description:
         hint=text(description);hint.setObjectName('rowHint');hint.setStyleSheet('color:#a79cb8;font-size:13px');labels.addWidget(hint)
-    h.addLayout(labels,1);h.addWidget(control,0,Qt.AlignmentFlag.AlignVCenter);layout.addWidget(row);return row
+    row.setMinimumHeight(56);h.addLayout(labels,1);h.addWidget(control,0,Qt.AlignmentFlag.AlignVCenter|Qt.AlignmentFlag.AlignRight);layout.addWidget(row);return row
 
 def connect_owned(signal,callback,owner):
     connection=signal.connect(callback)
@@ -119,10 +119,7 @@ class Toggle(QCheckBox):
         if p>0:
             painter.setOpacity((1 if self.isEnabled() else .4)*p);painter.setBrush(on);painter.drawRoundedRect(track,h/2,h/2)
             painter.setOpacity(1 if self.isEnabled() else .4)
-            if not private:
-                painter.setPen(QPen(tint(color,int(70*p)),3));painter.setBrush(Qt.BrushStyle.NoBrush);painter.drawRoundedRect(track.adjusted(-1,-1,1,1),h/2+1,h/2+1);painter.setPen(Qt.PenStyle.NoPen)
         knob=QPointF(x+12+(w-24)*p,y+h/2)
-        if p>.5 and not private:blob(painter,knob,14,color,90)
         painter.setBrush(QColor('#ffffff') if p>.5 else QColor('#bdb6cb'));painter.drawEllipse(knob,8.5,8.5)
         if self.hasFocus():
             painter.setPen(QPen(tint(lighter(color,150),160),1.2));painter.setBrush(Qt.BrushStyle.NoBrush);painter.drawRoundedRect(track.adjusted(-3,-3,3,3),h/2+3,h/2+3)
@@ -317,7 +314,7 @@ class SettingsPage(InternalPage):
         self.nav.setStyleSheet('QListWidget{padding:0;margin:0;border:0;background:transparent;outline:0}QListWidget::item{margin:0;padding:0;border:0;background:transparent}')
         self.nav_delegate=GlowNavDelegate(self.nav,browser);self.nav.setItemDelegate(self.nav_delegate)
         side.addWidget(self.nav,1);footer=text('Nova '+VERSION,'sideFooter');footer.setContentsMargins(22,10,18,0);side.addWidget(footer);root.addWidget(sidebar)
-        content=QWidget();self.content=content;content.setFixedWidth(min(1060,max(0,browser.width()-270)));col=QVBoxLayout(content);col.setContentsMargins(40,28,36,25);col.setSpacing(22)
+        content=QWidget();self.content=content;content.setFixedWidth(min(980,max(0,browser.width()-270)));col=QVBoxLayout(content);col.setContentsMargins(40,32,40,24);col.setSpacing(24)
         from glow import GlowTitle
         header=QHBoxLayout();titles=QVBoxLayout();titles.setSpacing(2);titleLabel=GlowTitle('Paramètres',browser,32);titleLabel.setMinimumWidth(260);titles.addWidget(titleLabel);subtitle=text('Personnalisez votre navigateur.','pageSubtitle');titles.addWidget(subtitle);header.addLayout(titles);header.addStretch()
         search=QLineEdit();search.setObjectName('settingsSearch');search.setPlaceholderText('Rechercher un réglage…');search.setMaximumWidth(320);search.setMinimumWidth(180);search.setFixedHeight(42)
@@ -327,11 +324,16 @@ class SettingsPage(InternalPage):
         from motion import SectionFade
         self.section_fade=SectionFade(self.stack)
         for index,(name,_) in enumerate(self.sections):
-            scroll=QScrollArea();scroll.setWidgetResizable(True);body=QWidget();body.setObjectName('settingsBody');body.setStyleSheet('QWidget#settingsBody{background:transparent}');layout=QVBoxLayout(body);layout.setContentsMargins(0,0,4,0);layout.setSpacing(16 if index==2 else 22)
+            scroll=QScrollArea();scroll.setWidgetResizable(True);body=QWidget();body.setObjectName('settingsBody');body.setStyleSheet('QWidget#settingsBody{background:transparent}');layout=QVBoxLayout(body);layout.setContentsMargins(0,0,8,8);layout.setSpacing(16 if index==2 else 24)
             self.build_section(index,layout);layout.addStretch();scroll.setWidget(body);self.stack.addWidget(scroll)
-        from glow import CardGlow
+        from glow import CardGlow,PageLight,soft_halo
         for frame in self.findChildren(QFrame):
             if frame.objectName() in ('card','settingGroup'):CardGlow(frame,browser)
+        for button in self.findChildren(QPushButton):
+            if button.objectName()=='primary':soft_halo(button,browser,90,20,3)
+        for area in self.findChildren(QScrollArea):
+            area.viewport().setAutoFillBackground(False);area.setStyleSheet('QScrollArea{background:transparent;border:0}')
+        self.page_light=PageLight(content,browser)
         self.nav.currentRowChanged.connect(lambda i:(titleLabel.setText(self.sections[i][0]),titleLabel.updateGeometry()) if 0<=i<len(self.sections) else None)
         self.nav.currentRowChanged.connect(self.stack.setCurrentIndex);self.nav.setCurrentRow(0)
         self.stack.currentChanged.connect(self.animate_section)
@@ -343,14 +345,21 @@ class SettingsPage(InternalPage):
         super().showEvent(event)
         self.animate_section()
     def filter(self,value):
-        first=None
+        """Filter sections by name and individual settings rows by their text."""
+        query=value.casefold().strip();first=None
         for i,(name,_) in enumerate(self.sections):
-            matches=value.casefold() in name.casefold();self.nav.item(i).setHidden(not matches)
+            if i==3:continue
+            page=self.stack.widget(i);rows=page.findChildren(QWidget,'preferenceRow');hits=0
+            for row in rows:
+                texts=' '.join(label.text() for label in row.findChildren(QLabel)).casefold()
+                show=not query or query in texts or query in name.casefold();row.setVisible(show);hits+=show
+            matches=not query or query in name.casefold() or hits>0
+            self.nav.item(i).setHidden(not matches)
             if matches and first is None:first=i
-        if first is not None:self.nav.setCurrentRow(first)
+        if first is not None and (self.nav.currentRow()<0 or self.nav.item(self.nav.currentRow()).isHidden()):self.nav.setCurrentRow(first)
     def resizeEvent(self,event):
         super().resizeEvent(event)
-        if hasattr(self,'content'):self.content.setFixedWidth(min(1060,max(0,self.width()-270)))
+        if hasattr(self,'content'):self.content.setFixedWidth(min(980,max(0,self.width()-270)))
         if hasattr(self,'appearance_preview'):self.appearance_preview.setVisible(self.width()>=1050)
     def toggle(self,layout,label,key,default=False,callback=None):
         button=Toggle(label);button.setFixedHeight(33);layout.addWidget(button);return bind_preference(self.browser,button,key,default,callback)

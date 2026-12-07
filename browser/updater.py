@@ -50,7 +50,7 @@ class UpdateToast(QFrame):
             button=QPushButton(action_text);button.setCursor(Qt.CursorShape.PointingHandCursor);button.clicked.connect(lambda:(callback(),self.dismiss()));actions.addWidget(button);actions.addStretch();layout.addLayout(actions)
         self._lifetime=None if callback else self.LIFETIME
         self._elapsed=0;self._born=time.monotonic();self._last=self._born
-        self.frame_timer=QTimer(self);self.frame_timer.setInterval(16);self.frame_timer.timeout.connect(self.frame)
+        self.frame_timer=QTimer(self);self.frame_timer.setInterval(40);self.frame_timer.timeout.connect(self.frame)
         if self._lifetime:QTimer.singleShot(self._lifetime+400,self._fallback_close)
         self.adjustSize();self.reposition(browser);self.show()
     def _fallback_close(self):
@@ -66,40 +66,31 @@ class UpdateToast(QFrame):
     def progress(self):
         return min(1.0,self._elapsed/self._lifetime) if self._lifetime else 0.0
     def paintEvent(self,event):
-        from glow import accent,tint,lighter,sweep_band,blob,neon_pen,phase,wave
+        from glow import accent,tint,lighter,blob
         from PySide6.QtCore import QRectF,QPointF
         from PySide6.QtGui import QPainterPath,QLinearGradient,QPen,QBrush
         painter=QPainter(self);painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        color=accent(self.browser);moving=self.frame_timer.isActive()
-        card=QRectF(self.rect()).adjusted(3,3,-3,-3);path=QPainterPath();path.addRoundedRect(card,18,18)
-        for spread,alpha in ((3,18),(2,26),(1,34)):
-            painter.setPen(QPen(tint(color,alpha if not self.private else alpha//2),spread*2));painter.setBrush(Qt.BrushStyle.NoBrush);painter.drawRoundedRect(card,18,18)
-        fill=QLinearGradient(card.topLeft(),card.bottomRight())
-        fill.setColorAt(0,QColor('#26262b' if self.private else '#21143a'));fill.setColorAt(.6,QColor('#1b1b1f' if self.private else '#150d24'));fill.setColorAt(1,QColor('#161619' if self.private else '#100a1b'))
+        color=accent(self.browser)
+        card=QRectF(self.rect()).adjusted(4,3,-4,-6);path=QPainterPath();path.addRoundedRect(card,16,16)
+        for spread,alpha in ((5,10),(3,16),(1.5,22)):
+            painter.setPen(QPen(QColor(0,0,0,alpha*3),spread*2));painter.setBrush(Qt.BrushStyle.NoBrush);painter.drawRoundedRect(card.translated(0,2),16,16)
+        fill=QLinearGradient(card.topLeft(),card.bottomLeft())
+        fill.setColorAt(0,QColor('#202024' if self.private else '#1a1326'));fill.setColorAt(1,QColor('#18181b' if self.private else '#130e1d'))
         painter.fillPath(path,fill);painter.save();painter.setClipPath(path)
-        t=wave(6.0,.2,.8) if moving else .4
-        sweep_band(painter,card,color,t,alpha=38 if self.private else 72,width_ratio=.55)
-        blob(painter,QPointF(card.left()+38,card.top()+38),58,color,55 if self.private else 95)
-        blob(painter,QPointF(card.left()+card.width()*t,card.bottom()),70,color,25 if self.private else 45)
+        blob(painter,QPointF(card.left()+40,card.top()-10),120,color,22 if self.private else 42)
         if self._lifetime:
-            bar=QRectF(card.left(),card.bottom()-3,card.width()*(1-self.progress()),3)
-            grad=QLinearGradient(bar.topLeft(),QPointF(card.right(),bar.top()));grad.setColorAt(0,tint(color,200));grad.setColorAt(1,tint(lighter(color,150),230))
-            painter.fillRect(bar,grad)
+            bar=QRectF(card.left(),card.bottom()-2.5,card.width()*(1-self.progress()),2.5)
+            painter.fillRect(bar,tint(lighter(color,120),170))
         painter.restore()
-        painter.setPen(neon_pen(card.center(),color,phase(8.0) if moving else .1,1.3,60));painter.setBrush(Qt.BrushStyle.NoBrush);painter.drawRoundedRect(card,18,18)
+        painter.setPen(QPen(tint(lighter(color,130),45 if self.private else 70),1));painter.setBrush(Qt.BrushStyle.NoBrush);painter.drawRoundedRect(card,16,16)
         b=self.badge.geometry();center=QPointF(b.center())
-        painter.setPen(Qt.PenStyle.NoPen);ring=QLinearGradient(QPointF(b.topLeft()),QPointF(b.bottomRight()))
-        ring.setColorAt(0,tint(lighter(color,140),200 if not self.private else 120));ring.setColorAt(1,tint(color,150 if not self.private else 90))
-        painter.setBrush(QBrush(ring));painter.drawEllipse(center,18,18)
-        painter.setBrush(QColor('#1b1b1f' if self.private else '#1a0f2b'));painter.drawEllipse(center,16.5,16.5)
-        pulse=(1+__import__('math').sin(time.monotonic()*1.6))/2 if moving else .5
-        painter.setPen(QPen(tint(color,int(40+70*pulse)),1.2));painter.setBrush(Qt.BrushStyle.NoBrush);painter.drawEllipse(center,19.5+2*pulse,19.5+2*pulse)
+        painter.setPen(QPen(tint(lighter(color,130),90),1));painter.setBrush(tint(color,40 if not self.private else 25));painter.drawEllipse(center,18,18)
     def showEvent(self,event):
         super().showEvent(event)
         from notification_effects import enter
         enter(self,self.browser)
         from glow import animated
-        if animated(self.browser):self._last=time.monotonic();self.frame_timer.start()
+        if animated(self.browser) and self._lifetime:self._last=time.monotonic();self.frame_timer.start()
     def dismiss(self):
         if self._dismissing:return
         self._dismissing=True;self.frame_timer.stop()

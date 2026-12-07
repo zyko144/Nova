@@ -1,13 +1,13 @@
-## 4.5.0 — Lueurs et barre d’adresse
+## 4.5.0 — Style épuré, barre d’adresse et paramètres
 
 - Barre d’adresse façon Edge/Chrome : bouton « Installer ce site comme application » quand le site le propose (raccourci menu Démarrer et Bureau, désinstallation au même endroit), indicateur de zoom (Ctrl + / Ctrl - / Ctrl 0) et étoile des favoris qui se remplit (Ctrl+D pour ajouter ou retirer).
-- Nouvelles icônes Nova dessinées en lignes arrondies avec un dégradé violet, dans la barre d’outils, les onglets et les paramètres.
-- Onglets : onglet actif mis en valeur avec un trait néon fixe, survol mis en évidence.
-- Paramètres refaits : surlignage collé au bord gauche (texte décalé), libellés plus grands, lueur violette qui passe derrière les lettres, grand titre animé, cartes et interrupteurs lumineux, recherche de réglage repensée.
-- Notifications refaites : carte néon animée, lueur qui traverse le texte, pastille d’icône, barre de temps (pause au survol), entrée et sortie animées.
-- Contour néon animé de la barre d’adresse, page d’accueil avec aurore, logo qui respire et tuiles qui brillent.
+- Nouvelles icônes Nova en lignes arrondies avec un dégradé violet (barre d’outils, onglets, paramètres).
+- Style épuré : lueurs violettes fixes et douces, bordures fines, halo sous les boutons principaux. Aucune lumière qui défile ; seulement de courts fondus au survol, au focus et à l’ouverture.
+- Paramètres refaits : surlignage collé au bord gauche, libellés plus grands avec une légère lueur, lignes alignées de 56 px, grande lumière discrète en haut de page, recherche qui filtre aussi chaque réglage.
+- Notifications refaites : carte sobre avec pastille d’icône, barre de temps (pause au survol), entrée et sortie animées.
+- Onglet actif avec un trait néon fixe, contour lumineux de la barre d’adresse au focus, page d’accueil plus calme.
 - Plus d’avertissement « Texte non envoyé » : les onglets et la fenêtre se ferment directement.
-- Toutes les animations s’arrêtent avec le réglage « Animations discrètes » ou le réglage d’animations de Windows. Navigation privée en gris.
+- Tout respecte le réglage « Animations discrètes » et celui de Windows. Navigation privée en gris.
 
 ## 4.4.1 — Écran d’import natif
 

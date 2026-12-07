@@ -175,12 +175,12 @@ class NovaTabBar(QTabBar):
         path=QPainterPath();path.addRoundedRect(pill,15,15)
         fill=QLinearGradient(pill.topLeft(),pill.bottomLeft());fill.setColorAt(0,QColor('#2a2a2e' if private else '#24163a'));fill.setColorAt(1,QColor('#1e1e22' if private else '#170f26'))
         painter.save();painter.fillPath(path,fill);painter.setClipPath(path)
-        blob(painter,QPointF(pill.center().x(),pill.bottom()),pill.height()*1.1,color,25 if private else 45)
+        blob(painter,QPointF(pill.center().x(),pill.bottom()),pill.height()*1.2,color,18 if private else 32)
         painter.setClipping(False)
-        painter.setPen(QPen(tint(lighter(color,130),70 if private else 105),1));painter.setBrush(Qt.BrushStyle.NoBrush);painter.drawPath(path)
+        painter.setPen(QPen(tint(lighter(color,130),55 if private else 70),1));painter.setBrush(Qt.BrushStyle.NoBrush);painter.drawPath(path)
         line=QRectF(pill.left()+18,pill.bottom()-1.5,pill.width()-36,2)
-        grad=QLinearGradient(line.topLeft(),line.topRight());grad.setColorAt(0,tint(color,0));grad.setColorAt(.5,tint(lighter(color,150),230));grad.setColorAt(1,tint(color,0))
-        painter.fillRect(line,grad);blob(painter,line.center(),18,color,70 if not private else 30)
+        grad=QLinearGradient(line.topLeft(),line.topRight());grad.setColorAt(0,tint(color,0));grad.setColorAt(.5,tint(lighter(color,140),170));grad.setColorAt(1,tint(color,0))
+        painter.fillRect(line,grad)
         painter.restore()
 
 
