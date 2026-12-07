@@ -21,6 +21,11 @@
 - Palette de commandes Ctrl+K (onglets, favoris, historique, réglages, actions), recherche dans les menus Favoris et Historique, historique groupé par jour.
 - Suggestions de la barre d’adresse avec favicon et catégorie (onglet ouvert, favori, historique, recherche) ; un onglet déjà ouvert est rouvert au lieu d’être rechargé.
 - Les liens ouverts dans un nouvel onglet arrivent à côté de l’onglet actif ; première ouverture plus courte avec « Tout passer ».
+- Après une fermeture inattendue, Nova propose de restaurer les onglets un par un ; un onglet qui plante affiche « Onglet interrompu » avec Recharger (avant, rien ne s’affichait).
+- Journal d’erreurs local (À propos › Diagnostic), jamais envoyé.
+- Les sites qui affichent « navigateur non pris en charge » proposent d’ouvrir la page dans le moteur compatible.
+- Les téléchargements interrompus peuvent être relancés au démarrage suivant.
+- Mises à jour en arrière-plan : téléchargées et vérifiées en silence, installées à la fermeture (bouton « Redémarrer maintenant »).
 - Tout respecte le réglage « Animations discrètes » et celui de Windows. Navigation privée en gris.
 
 ## 4.4.1 — Écran d’import natif

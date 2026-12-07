@@ -158,7 +158,13 @@ class Updater(QObject):
                 self.etag=bytes(reply.rawHeader('ETag'))
                 if remote and remote>version_tuple(VERSION) and not release.get('prerelease') and not release.get('draft'):
                     self.available=release;tag=release['tag_name'];self.statusChanged.emit('Version '+tag+' disponible.')
-                    if tag!=self.notified:self.notified=tag;self.notify('Nouvelle version disponible','Nova '+tag+' est prêt à télécharger.',self.details)
+                    if tag!=self.notified:
+                        self.notified=tag
+                        asset=release_asset(release)
+                        if asset and not manual and self.browser.data['preferences'].get('auto_update',True) and getattr(sys,'frozen',False):
+                            # Point 29: download and verify quietly, install when Nova closes.
+                            self.silent=True;self.download(asset)
+                        else:self.notify('Nouvelle version disponible','Nova '+tag+' est prêt à télécharger.',self.details)
                     if manual:self.details()
                 else:self.statusChanged.emit('Nova '+VERSION+' est à jour.')
             except (ValueError,TypeError,KeyError):self.statusChanged.emit('Réponse GitHub invalide.')
@@ -178,8 +184,15 @@ class Updater(QObject):
         if self.busy:return
         if not verified:
             self.verify_release_signature(asset);return
-        from update_overlay import UpdateOverlay
-        self.overlay=getattr(self,'overlay',None) or UpdateOverlay(self.browser)
+        if getattr(self,'silent',False):
+            class _Quiet:
+                def progress(self,*a):pass
+                def hide(self):pass
+            self.overlay=_Quiet()
+        else:
+            from update_overlay import UpdateOverlay
+            current=getattr(self,'overlay',None)
+            self.overlay=current if isinstance(current,UpdateOverlay) else UpdateOverlay(self.browser)
         self.overlay.progress(0,'Téléchargement sécurisé')
         self.busy=True;self.statusChanged.emit('Téléchargement de la mise à jour…')
         version=self.available['tag_name'].lstrip('v');path=self.directory/('Nova-'+version+'.zip.part')
@@ -202,7 +215,11 @@ class Updater(QObject):
             reply.deleteLater()
             if not valid:
                 self.overlay.hide();path.unlink(missing_ok=True);self.statusChanged.emit('Téléchargement incomplet ou intégrité non vérifiée. Installation annulée.');return
-            final=path.with_suffix('');path.replace(final);self.archive=(final,digest.hexdigest(),version);self.statusChanged.emit('Mise à jour vérifiée, prête à installer.');self.overlay.progress(100,'Installation et redémarrage');QTimer.singleShot(0,self.install)
+            final=path.with_suffix('');path.replace(final);self.archive=(final,digest.hexdigest(),version);self.statusChanged.emit('Mise à jour vérifiée, prête à installer.');self.overlay.progress(100,'Installation et redémarrage')
+            if getattr(self,'silent',False):
+                self.silent=False;self.install_on_exit=True
+                self.notify('Mise à jour prête','Nova '+version+' sera installé à la fermeture.',self.install,action_text='Redémarrer maintenant',symbol='download')
+            else:QTimer.singleShot(0,self.install)
         reply.readyRead.connect(read);reply.finished.connect(finished)
     def verify_release_signature(self,asset):
         manifest=next((x for x in self.available.get('assets',[]) if x.get('name')=='NOVA-UPDATE.json'),None)
@@ -227,7 +244,7 @@ class Updater(QObject):
         if not self.archive:return
         dialog=NovaDialog(self.browser,'Mise à jour prête','Nova va se fermer, installer la nouvelle version et redémarrer. Vos profils et données sont conservés.')
         button=QPushButton('Installer et redémarrer');button.setObjectName('primary');button.clicked.connect(lambda:(dialog.accept(),self.install()));dialog.body.addWidget(button,0,Qt.AlignmentFlag.AlignRight);dialog.exec()
-    def install(self):
+    def install(self,no_restart=False):
         if not self.archive or not getattr(sys,'frozen',False):self.statusChanged.emit('Installation automatique disponible dans l’exécutable Windows.');return
         archive,digest,version=self.archive
         helper=Path(__file__).parent/'update-install.ps1'
@@ -241,10 +258,12 @@ class Updater(QObject):
             self.install_failed('Impossible de préparer le script de mise à jour.')
             return
         try:
-            installer=subprocess.Popen(['powershell.exe','-NoProfile','-ExecutionPolicy','Bypass','-File',str(script),'-Archive',str(archive),'-Sha256',digest,'-InstallPath',str(Path(sys.executable).parent),'-ParentPid',str(os.getpid()),'-Version',version,'-StatePath',str(self.directory)],cwd=self.directory,creationflags=subprocess.CREATE_NO_WINDOW)
+            installer=subprocess.Popen(['powershell.exe','-NoProfile','-ExecutionPolicy','Bypass','-File',str(script),'-Archive',str(archive),'-Sha256',digest,'-InstallPath',str(Path(sys.executable).parent),'-ParentPid',str(os.getpid()),'-Version',version,'-StatePath',str(self.directory)]+(['-NoRestart'] if no_restart else [])+[],cwd=self.directory,creationflags=subprocess.CREATE_NO_WINDOW)
         except OSError:
             self.install_failed('Impossible de démarrer l’installation.')
             return
+        self.install_on_exit=False
+        if no_restart:return
         other_windows=[window for window in QApplication.topLevelWidgets()
                        if isinstance(window,type(self.browser)) and window is not self.browser and window.isVisible()]
         if not all(window.close() for window in [*other_windows,self.browser]):

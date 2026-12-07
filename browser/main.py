@@ -127,9 +127,10 @@ from features import Features
 from omnibox import Omnibox
 from performance import Performance,startup_flags
 from tabs_extra import Tabs
+from reliability import Reliability
 from security import upgrade_http,suspicious
 
-class Browser(Omnibox,Performance,Tabs,Features,QMainWindow):
+class Browser(Omnibox,Performance,Tabs,Reliability,Features,QMainWindow):
     searchStatus=Signal(str)
     preferenceChanged=Signal(str,object)
     def __init__(self,private=False,isolated=False):
@@ -266,6 +267,7 @@ class Browser(Omnibox,Performance,Tabs,Features,QMainWindow):
         self.setup_feature_ui()
         self.init_performance()
         self.init_tabs_extra()
+        self.init_reliability()
         QTimer.singleShot(0,self.start_session)
     def save(self):
         self._save_timer.stop()
@@ -328,8 +330,10 @@ class Browser(Omnibox,Performance,Tabs,Features,QMainWindow):
     def start_session(self):
         self._session_ready=True
         if self.private or QApplication.applicationName()!='NovaBrowser':return
-        if self.previous_session.get('tabs'):
+        if getattr(self,'crashed_last_time',False) and self.offer_crash_restore():pass
+        elif self.previous_session.get('tabs'):
             self.updater.notify('Retrouvez vos onglets','Votre dernière session est disponible.',self.restore_session,action_text='Restaurer la session',symbol='reload')
+        if self.data.get('pending_downloads'):QTimer.singleShot(12000,self.offer_pending_downloads)
         if not self.data.get('welcome_completed') or not self.data.get('welcome_identity_seen'):
             self.show_welcome()
         else:QTimer.singleShot(4000,self.offer_default_browser)
@@ -822,7 +826,7 @@ class Browser(Omnibox,Performance,Tabs,Features,QMainWindow):
         page.permissionRequested.connect(lambda permission:self.ask_permission(view,permission.origin().toString(),permission.permissionType().name,lambda yes:permission.grant() if yes else permission.deny()))
         page.newWindowRequested.connect(lambda request:self.popup_request(view,request))
         page.certificateError.connect(lambda error:error.rejectCertificate())
-        page.renderProcessTerminated.connect(lambda *args:self.statusBar().showMessage('Onglet interrompu : rechargez la page.'))
+        page.renderProcessTerminated.connect(lambda status,code:self.tab_crashed(view,status,code))
         self.top_tabs.blockSignals(True)
         # Point 50: links and popups open next to the current tab; Ctrl+T goes last.
         position=self.tabs.currentIndex()+1 if (popup or isinstance(url,QUrl)) and self.tabs.count() else self.tabs.count()
@@ -1040,6 +1044,7 @@ class Browser(Omnibox,Performance,Tabs,Features,QMainWindow):
             self.data['history']=([{'title':view.title(),'url':url,'time':int(time.time())}]+[entry for entry in self.data['history'] if entry.get('url')!=url])[:300];self.schedule_save()
         self.statusBar().showMessage('Prêt',2000)
         if isinstance(view,QWebEngineView):self.detect_installable(view)
+        if isinstance(view,QWebEngineView) and view is self.current():self.check_unsupported(view)
         if isinstance(view,QWebEngineView) and hasattr(self,'capture_preview'):QTimer.singleShot(1500,lambda v=view:self.capture_preview(v) if v is self.current() else None)
         if self.current() is view:
             self.sync()
@@ -1065,10 +1070,11 @@ class Browser(Omnibox,Performance,Tabs,Features,QMainWindow):
         if hasattr(self,'refresh_bookmarks_bar'):self.refresh_bookmarks_bar()
     def download(self,item):
         if self._private_locked:item.cancel();return
-        path,_=QFileDialog.getSaveFileName(self,'Enregistrer le téléchargement',str(Path.home()/'Downloads'/Path(item.downloadFileName()).name))
+        automatic=getattr(self,'_auto_download_paths',{}).pop(item.url().toString(),None)
+        path=automatic or QFileDialog.getSaveFileName(self,'Enregistrer le téléchargement',str(Path.home()/'Downloads'/Path(item.downloadFileName()).name))[0]
         if not path or not self.allow_download(Path(path).name,item.url().toString()): item.cancel(); return
         item.setDownloadDirectory(str(Path(path).parent)); item.setDownloadFileName(Path(path).name); item.accept()
-        self.download_panel.add(item,path);self.downloads_menu()
+        self.download_panel.add(item,path);self.downloads_menu();self.remember_download(item,path)
         self.download_records.append(Path(path).name)
         item.stateChanged.connect(lambda state:self.statusBar().showMessage(f'Téléchargement : {item.downloadFileName()} · {state.name}'))
     def menu(self):
@@ -1091,7 +1097,11 @@ class Browser(Omnibox,Performance,Tabs,Features,QMainWindow):
         if not self._closing_window:
             if any(not self.confirm_close(self.tabs.widget(i)) for i in range(self.tabs.count())):event.ignore();return
             self._closing_window=True
+            if not self.private and hasattr(self,'updater') and getattr(self.updater,'install_on_exit',False):
+                others=[w for w in QApplication.topLevelWidgets() if isinstance(w,Browser) and w is not self and w.isVisible() and not w.private]
+                if not others:self.updater.install(no_restart=True)
         if hasattr(self,'yoru'):self.yoru.disconnect()
+        if hasattr(self,'clean_exit'):self.clean_exit()
         if getattr(self,"floating",None):self.floating.close()
         if hasattr(self,'extension_panel'):self.extension_panel.hide();self.extension_panel.stop_service()
         self.download_panel.stop_retained()
