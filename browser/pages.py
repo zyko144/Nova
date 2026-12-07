@@ -3,6 +3,7 @@ from datetime import datetime
 from PySide6.QtCore import Qt,QUrl,QByteArray,Signal,QTimer,QObject,QSize,QRectF,QBuffer,QIODevice
 from PySide6.QtGui import QPainter,QColor,QFont,QPixmap,QImageReader,QPainterPath
 from PySide6.QtNetwork import QNetworkAccessManager,QNetworkRequest
+from ui import ink
 from PySide6.QtWidgets import (QWidget,QFrame,QLabel,QPushButton,QLineEdit,QVBoxLayout,QHBoxLayout,
     QGridLayout,QListWidget,QListWidgetItem,QStackedWidget,QScrollArea,QCheckBox,QComboBox)
 from ui import generated_icon,ASSETS,NovaMessage
@@ -73,6 +74,9 @@ def bind_preference(browser,control,key,default=False,callback=None):
         connect_owned(browser.preferenceChanged,lambda name,value:available() if name=='text_services' else None,control);available()
     return control
 
+# Point 20: one soft colour per settings section (kept readable in light theme).
+SECTION_COLORS={'palette':'#d6a6ff','tabs':'#9fb4ff','shield':'#7fe0b5','download':'#7fd3ff','extensions':'#ffb38a','search':'#c7b8ff','performance':'#ffd36e','profile':'#ff9ec7','info':'#b6c2d6','key':'#ffc980'}
+
 class InternalPage(QWidget):
     def __init__(self,path,title,browser):
         super().__init__();self.path=path;self._title=title;self.browser=browser;self.setObjectName('novaPage');self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground,True);self.setStyleSheet(PAGE_STYLE+'''QLabel{font-size:12px}QLabel#pageTitle{font-size:24px}QLabel#cardTitle{font-size:16px}QPushButton{padding:8px 14px;font-size:12px;border-radius:9px}QLineEdit,QComboBox{padding:9px 12px;font-size:12px}QListWidget::item{padding:6px 10px;margin:2px 0;border-radius:10px}''')
@@ -106,21 +110,21 @@ class Toggle(QCheckBox):
         from PySide6.QtCore import QPointF
         from PySide6.QtGui import QLinearGradient,QPen
         browser=find_browser(self);private=getattr(browser,'private',False) or getattr(self.window(),'private',False)
-        color=QColor('#b8b8bd') if private else accent(browser)
+        color=ink(browser,'#b8b8bd') if private else accent(browser)
         painter=QPainter(self);painter.setOpacity(1 if self.isEnabled() else .4);painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         if self.text():
-            font=QFont('Segoe UI');font.setPixelSize(15);painter.setFont(font);painter.setPen(QColor('#e9e2f4'))
+            font=QFont('Segoe UI');font.setPixelSize(15);painter.setFont(font);painter.setPen(ink(browser,'#e9e2f4'))
             painter.drawText(self.rect().adjusted(0,0,-64,0),Qt.AlignmentFlag.AlignVCenter|Qt.AlignmentFlag.AlignLeft,self.text())
         w,h=44.0,24.0;x=self.width()-w-2;y=(self.height()-h)/2;p=self._pos
         track=QRectF(x,y,w,h)
-        off=QColor('#2c2738' if not private else '#3a3a40')
+        off=ink(browser,'#2c2738' if not private else '#3a3a40')
         on=QLinearGradient(track.topLeft(),track.topRight());on.setColorAt(0,color);on.setColorAt(1,lighter(color,135))
         painter.setPen(Qt.PenStyle.NoPen);painter.setBrush(off);painter.drawRoundedRect(track,h/2,h/2)
         if p>0:
             painter.setOpacity((1 if self.isEnabled() else .4)*p);painter.setBrush(on);painter.drawRoundedRect(track,h/2,h/2)
             painter.setOpacity(1 if self.isEnabled() else .4)
         knob=QPointF(x+12+(w-24)*p,y+h/2)
-        painter.setBrush(QColor('#ffffff') if p>.5 else QColor('#bdb6cb'));painter.drawEllipse(knob,8.5,8.5)
+        painter.setBrush(QColor('#ffffff') if p>.5 else ink(browser,'#bdb6cb'));painter.drawEllipse(knob,8.5,8.5)
         if self.hasFocus():
             painter.setPen(QPen(tint(lighter(color,150),160),1.2));painter.setBrush(Qt.BrushStyle.NoBrush);painter.drawRoundedRect(track.adjusted(-3,-3,3,3),h/2+3,h/2+3)
     def hitButton(self,pos):return self.rect().contains(pos)
@@ -309,7 +313,7 @@ class SettingsPage(InternalPage):
         from glow import GlowNavDelegate
         private=getattr(browser,'private',False)
         for name,ico in self.sections:
-            item=QListWidgetItem(menu_icon(ico,22,'#cfcfd4' if private else '#cdb4f6'),'Compte Google' if name=='Compte et synchronisation' else name);item.setToolTip(name);item.setSizeHint(QSize(240,GlowNavDelegate.ROW));self.nav.addItem(item)
+            item=QListWidgetItem(menu_icon(ico,22,'#cfcfd4' if private else ink(browser,SECTION_COLORS.get(ico,'#cdb4f6')).name()),'Compte Google' if name=='Compte et synchronisation' else name);item.setData(Qt.ItemDataRole.UserRole,ico);item.setToolTip(name);item.setSizeHint(QSize(240,GlowNavDelegate.ROW));self.nav.addItem(item)
         self.nav.item(3).setHidden(True)
         self.nav.setStyleSheet('QListWidget{padding:0;margin:0;border:0;background:transparent;outline:0}QListWidget::item{margin:0;padding:0;border:0;background:transparent}')
         self.nav_delegate=GlowNavDelegate(self.nav,browser);self.nav.setItemDelegate(self.nav_delegate)
@@ -338,6 +342,11 @@ class SettingsPage(InternalPage):
         self.nav.currentRowChanged.connect(self.stack.setCurrentIndex);self.nav.setCurrentRow(0)
         self.stack.currentChanged.connect(self.animate_section)
         search.textChanged.connect(lambda value:self.filter(value))
+    def refresh_icons(self):
+        from menus import menu_icon
+        for i in range(self.nav.count()):
+            item=self.nav.item(i);ico=item.data(Qt.ItemDataRole.UserRole)
+            if ico and not self.browser.private:item.setIcon(menu_icon(ico,22,ink(self.browser,SECTION_COLORS.get(ico,'#cdb4f6')).name()))
     def animate_section(self,*_):
         from motion import enabled
         if self.isVisible() and enabled(self.browser):self.section_fade.play()
@@ -372,8 +381,8 @@ class SettingsPage(InternalPage):
             if not pixmap.isNull():preview.setPixmap(pixmap.scaled(290,155,Qt.AspectRatioMode.KeepAspectRatio,Qt.TransformationMode.SmoothTransformation))
             preview.setStyleSheet('background:#050308;border:1px solid #442060;border-radius:12px');appearance.addWidget(preview)
             controls=QVBoxLayout();controls.addWidget(text('Thème'));row=QHBoxLayout()
-            for key,name in [('violet','Sombre violet'),('black','Noir profond')]:
-                button=QPushButton(name);button.setObjectName('theme');button.setFixedSize(145,58);button.setCheckable(True);button.setAutoExclusive(True);button.setChecked(b.data.get('preferences',{}).get('theme','violet')==key);button.clicked.connect(lambda checked=False,t=key:b.set_theme(t));row.addWidget(button)
+            for key,name in [('violet','Sombre'),('black','Noir profond'),('light','Clair')]:
+                button=QPushButton(name);button.setObjectName('theme');button.setFixedSize(128,54);button.setCheckable(True);button.setAutoExclusive(True);button.setChecked(b.data.get('preferences',{}).get('theme','violet')==key);button.clicked.connect(lambda checked=False,t=key:b.set_theme(t));row.addWidget(button)
             row.addStretch();controls.addLayout(row);controls.addWidget(text('Couleur d’accent'))
             colors=QHBoxLayout();colors.setSpacing(12);swatches=[]
             def paint_swatches():
@@ -381,9 +390,17 @@ class SettingsPage(InternalPage):
                 for value,button in swatches:button.setStyleSheet(f'QPushButton{{background:{value};border-radius:16px;border:{"3px solid #ffffff" if value==current else "2px solid #281d38"};padding:0}}QPushButton:hover{{border:2px solid #d9c8ff}}')
             def choose(value):b.set_accent(value);paint_swatches()
             for color in ['#9338ff','#5264ff','#11b3ec','#e535a4','#f04469','#f29932','#20bd86']:
-                btn=QPushButton();btn.setFixedSize(32,32);btn.setCursor(Qt.CursorShape.PointingHandCursor);btn.setToolTip(color);btn.clicked.connect(lambda checked=False,v=color:choose(v));colors.addWidget(btn);swatches.append((color,btn))
+                btn=QPushButton();btn.setFixedSize(32,32);btn.setProperty('nova_fixed_colors',True);btn.setCursor(Qt.CursorShape.PointingHandCursor);btn.setToolTip(color);btn.clicked.connect(lambda checked=False,v=color:choose(v));colors.addWidget(btn);swatches.append((color,btn))
             paint_swatches()
             colors.addStretch();controls.addLayout(colors);appearance.addLayout(controls,1);c.addLayout(appearance)
+            scale=QComboBox();scale.setFixedWidth(150)
+            for value in (90,100,110,125,150):scale.addItem(f'{value} %',value)
+            scale.setCurrentIndex(max(0,scale.findData(int(b.data['preferences'].get('ui_scale',100)))))
+            def scale_changed(index):
+                b.data['preferences']['ui_scale']=scale.itemData(index);b.save()
+                b.updater.notify('Taille d’interface','Appliquée au prochain démarrage de Nova.',symbol='display')
+            scale.currentIndexChanged.connect(scale_changed)
+            preference_row(c,'Taille de l’interface','Agrandit ou réduit tout Nova. Appliquée au prochain démarrage.',scale)
             self.toggle(c,'Animations discrètes','animations',True)
             self.toggle(c,'Son discret des notifications','notification_sounds',True)
             frame,c=card('Onglets','Gérez votre espace de travail.');layout.addWidget(frame)

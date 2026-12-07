@@ -8,6 +8,7 @@ Private windows use neutral grey.
 import time
 from PySide6.QtCore import Qt,QRectF,QPointF,QSize,QEvent,QObject,QVariantAnimation,QEasingCurve
 from PySide6.QtGui import (QColor,QPainter,QPainterPath,QLinearGradient,QRadialGradient,QPen,QBrush,QFont)
+from ui import ink
 from PySide6.QtWidgets import QWidget,QStyledItemDelegate,QStyle,QLabel,QGraphicsDropShadowEffect
 
 _motion_cache={}
@@ -133,9 +134,9 @@ class GlowNavDelegate(QStyledItemDelegate):
         textRect=QRectF(rect.left()+56,rect.top(),rect.width()-70,rect.height())
         label=painter.fontMetrics().elidedText(label,Qt.TextElideMode.ElideRight,int(textRect.width()))
         flags=Qt.AlignmentFlag.AlignVCenter|Qt.AlignmentFlag.AlignLeft
-        if selected:glowing_text(painter,textRect,flags,label,QColor('#ffffff'),lighter(color,140),1.0,45)
+        if selected:glowing_text(painter,textRect,flags,label,ink(self.browser,'#ffffff'),lighter(color,140),1.0,45)
         else:
-            painter.setPen(QColor('#d8d8de' if private else ('#efe6fb' if hover else '#c3b8d4')));painter.drawText(textRect,flags,label)
+            painter.setPen(ink(self.browser,'#d8d8de' if private else ('#efe6fb' if hover else '#c3b8d4')));painter.drawText(textRect,flags,label)
         painter.restore()
 
 

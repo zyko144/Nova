@@ -15,18 +15,20 @@ def size(value):
 class DownloadRow(QWidget):
     def __init__(self,panel,item,path):
         super().__init__();self.panel=panel;self.item=item;self.path=Path(path);self.sample=(time.monotonic(),0);self.rate=0;self.last=None
-        root=QHBoxLayout(self);root.setContentsMargins(0,9,0,9);root.setSpacing(10)
-        symbol=QLabel();symbol.setFixedSize(20,22);symbol.setAlignment(Qt.AlignmentFlag.AlignTop);symbol.setPixmap(QFileIconProvider().icon(QFileInfo(str(self.path))).pixmap(20,20));root.addWidget(symbol,0,Qt.AlignmentFlag.AlignTop)
+        root=QHBoxLayout(self);root.setContentsMargins(10,10,8,10);root.setSpacing(12);self.setObjectName('downloadRow');self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground,True);self.setStyleSheet('QWidget#downloadRow{border-radius:12px}QWidget#downloadRow:hover{background:rgba(147,56,255,0.12)}')
+        symbol=QLabel();symbol.setFixedSize(32,32);symbol.setAlignment(Qt.AlignmentFlag.AlignCenter);symbol.setPixmap(QFileIconProvider().icon(QFileInfo(str(self.path))).pixmap(30,30));root.addWidget(symbol,0,Qt.AlignmentFlag.AlignVCenter)
         content=QVBoxLayout();content.setContentsMargins(0,0,0,0);content.setSpacing(5);top=QHBoxLayout();top.setSpacing(3)
-        self.title=QLabel(self.path.name);self.title.setTextFormat(Qt.TextFormat.PlainText);self.title.setWordWrap(True);self.title.setMaximumHeight(38);self.title.setToolTip(self.path.name);self.title.setStyleSheet('color:#f2f2f2;font-size:13px');top.addWidget(self.title,1)
+        self.title=QLabel(self.path.name);self.title.setTextFormat(Qt.TextFormat.PlainText);self.title.setWordWrap(True);self.title.setMaximumHeight(38);self.title.setToolTip(self.path.name);self.title.setStyleSheet('color:#f3edff;font-size:14px;font-weight:500');top.addWidget(self.title,1)
         self.pause=QToolButton();self.pause.setFixedSize(20,20);self.pause.setToolTip('Mettre en pause');self.pause.setText('Ⅱ');self.pause.clicked.connect(self.toggle_pause);top.addWidget(self.pause)
         self.cancel=QToolButton();self.cancel.setFixedSize(20,20);self.cancel.setIcon(menu_icon('close',14));self.cancel.setToolTip('Annuler');self.cancel.clicked.connect(self.item.cancel);top.addWidget(self.cancel)
         self.more=QToolButton();self.more.setFixedSize(20,20);self.more.setText('⋯');self.more.setToolTip('Actions du téléchargement');self.more.clicked.connect(self.actions);top.addWidget(self.more);content.addLayout(top)
-        self.status=QLabel();self.status.setWordWrap(True);self.status.setStyleSheet('font-size:12px;color:#c2c2c2');content.addWidget(self.status)
-        self.link=QPushButton('Ouvrir un fichier');self.link.setCursor(Qt.CursorShape.ArrowCursor);self.link.setStyleSheet('QPushButton{color:#75c9ff;background:transparent;border:0;padding:0;text-align:left;font-size:12px}QPushButton:hover{text-decoration:underline}');self.link.clicked.connect(self.open_file);content.addWidget(self.link,0,Qt.AlignmentFlag.AlignLeft)
-        self.bar=QProgressBar();self.bar.setTextVisible(False);self.bar.setFixedHeight(3);self.bar.setStyleSheet('QProgressBar{border:0;background:#444448;border-radius:1px}QProgressBar::chunk{background:#55baf0;border-radius:1px}');content.addWidget(self.bar);root.addLayout(content,1);item.stateChanged.connect(panel.refresh)
+        self.status=QLabel();self.status.setWordWrap(True);self.status.setStyleSheet('font-size:12px;color:#a79cb8');content.addWidget(self.status)
+        self.link=QPushButton('Ouvrir un fichier');self.link.setCursor(Qt.CursorShape.ArrowCursor);self.link.setStyleSheet('QPushButton{color:#b48cff;background:transparent;border:0;padding:0;text-align:left;font-size:12px}QPushButton:hover{text-decoration:underline}');self.link.clicked.connect(self.open_file);content.addWidget(self.link,0,Qt.AlignmentFlag.AlignLeft)
+        self.bar=QProgressBar();self.bar.setTextVisible(False);self.bar.setFixedHeight(4);self.bar.setStyleSheet('QProgressBar{border:0;background:#2a2038;border-radius:2px}QProgressBar::chunk{background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #7c3dff,stop:1 #b679ff);border-radius:2px}');content.addWidget(self.bar);root.addLayout(content,1);item.stateChanged.connect(panel.refresh)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         for label in (symbol,self.title,self.status):label.installEventFilter(self)
+        from ui import apply_palette
+        apply_palette(self,panel.browser)
     def eventFilter(self,watched,event):
         if event.type()==QEvent.Type.MouseButtonDblClick and event.button()==Qt.MouseButton.LeftButton:
             self.open_file();event.accept();return True
@@ -68,16 +70,17 @@ class DownloadRow(QWidget):
         snapshot=(state,done,total,paused,resumable,status)
         if snapshot!=self.last:
             self.last=snapshot;self.status.setText(status);self.status.setVisible(state!='DownloadCompleted');self.link.setVisible(state=='DownloadCompleted');self.bar.setRange(0,100 if total>0 or not running else 0);self.bar.setValue(min(100,int(done*100/total)) if total>0 else 0);self.bar.setVisible(running);self.pause.setVisible(supported and (running or resumable));self.cancel.setVisible(running or resumable);self.pause.setText('▷' if paused or resumable else 'Ⅱ');self.pause.setToolTip('Reprendre' if paused or resumable else 'Mettre en pause')
-            self.ensurePolished();width=self.panel.width()-60;controls=20+(23 if supported and (running or resumable) else 0)+(23 if running or resumable else 0)
+            self.ensurePolished();width=self.panel.width()-90;controls=20+(23 if supported and (running or resumable) else 0)+(23 if running or resumable else 0)
             title_height=max(20,min(38,self.title.fontMetrics().boundingRect(QRect(0,0,width-controls,100),Qt.TextFlag.TextWordWrap,self.path.name).height()))
             detail_height=self.link.fontMetrics().height() if state=='DownloadCompleted' else min(45,self.status.fontMetrics().boundingRect(QRect(0,0,width,100),Qt.TextFlag.TextWordWrap,status).height())
-            self.setFixedHeight(18+title_height+5+detail_height+(8 if running else 0))
+            self.setFixedHeight(max(56,20+title_height+5+detail_height+(9 if running else 0)))
         return running and not paused
 
 class Downloads(AnchorPopup):
     def __init__(self,browser):
-        super().__init__(browser,'Téléchargements',360);self.popup_color='#202020' if browser.private else '#17111f';self.body.setContentsMargins(15,9,12,10);self.body.setSpacing(8)
+        super().__init__(browser,'Téléchargements',400);self.popup_color='#202020' if browser.private else '#17111f';self.body.setContentsMargins(15,9,12,10);self.body.setSpacing(8)
         self.setStyleSheet(self.styleSheet()+('QFrame#novaPopup{background:#202020;border:1px solid #353535;border-radius:16px}QToolButton{padding:3px;background:transparent;border:0;font-size:14px}QToolButton:hover{background:#343434}' if browser.private else 'QFrame#novaPopup{background:#17111f;border:1px solid #34254a;border-radius:16px}QToolButton{padding:3px;background:transparent;border:0;font-size:14px}QToolButton:hover{background:rgba(147,56,255,0.2)}')+'QScrollArea,QScrollArea QWidget{background:transparent}')
+        self.setStyleSheet(__import__('ui').styled(self.styleSheet(),browser))
         header=QHBoxLayout();title=QLabel('Téléchargements');title.setStyleSheet('font-size:14px;font-weight:600;color:white');header.addWidget(title,1)
         for name,tip,callback in [('folder','Ouvrir le dossier Téléchargements',self.open_folder),('search','Rechercher un téléchargement',self.toggle_search),('menu','Plus d’options',self.options)]:
             button=QToolButton();button.setText('⋯') if name=='menu' else button.setIcon(menu_icon(name,17));button.setFixedSize(24,28);button.setToolTip(tip);button.clicked.connect(callback);header.addWidget(button)

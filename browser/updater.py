@@ -4,6 +4,7 @@ from urllib.parse import urlsplit
 from PySide6.QtCore import Qt,QTimer,QUrl,Signal,QObject,QSize
 from PySide6.QtNetwork import QNetworkAccessManager,QNetworkRequest,QNetworkReply
 from PySide6.QtGui import QPainter,QColor
+from ui import ink
 from PySide6.QtWidgets import QFrame,QVBoxLayout,QHBoxLayout,QLabel,QPushButton,QApplication,QPlainTextEdit
 from ui import NovaDialog,generated_icon
 from menus import menu_icon
@@ -32,19 +33,17 @@ class UpdateToast(QFrame):
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating);self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         private=bool(browser.private);self.private=private
         style='QFrame{background:transparent;border:0}QLabel{color:#cbbfdc;border:0;background:transparent;font-size:13px}QPushButton{background:#2a1740;color:#f2e9fd;border:1px solid #4d2d6e;border-radius:9px;padding:7px 14px;font-size:12px;font-weight:600}QPushButton:hover{background:#3a2058;border-color:#8b5ad6}'
-        if private:
-            from ui import neutral_style
-            style=neutral_style(style)
-        self.setStyleSheet(style)
+        from ui import styled
+        self.setStyleSheet(styled(style,browser))
         self.setFixedWidth(404);layout=QVBoxLayout(self);layout.setContentsMargins(32,28,30,32);layout.setSpacing(9)
         row=QHBoxLayout();row.setSpacing(12)
         badge=QLabel();badge.setFixedSize(36,36);badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        badge.setPixmap(menu_icon(symbol,22,'#d0d0d4' if private else '#efe2ff').pixmap(22,22));self.badge=badge;row.addWidget(badge,0,Qt.AlignmentFlag.AlignTop)
+        badge.setPixmap(menu_icon(symbol,22,'#d0d0d4' if private else ink(browser,'#efe2ff').name()).pixmap(22,22));self.badge=badge;row.addWidget(badge,0,Qt.AlignmentFlag.AlignTop)
         texts=QVBoxLayout();texts.setSpacing(4)
-        heading=QLabel(title);heading.setTextFormat(Qt.TextFormat.PlainText);heading.setStyleSheet('font-weight:600;color:#fbf6ff;font-size:15px');heading.ensurePolished();heading.setToolTip(title);heading.setText(heading.fontMetrics().elidedText(title,Qt.TextElideMode.ElideRight,250));heading.setMinimumWidth(0);texts.addWidget(heading)
+        heading=QLabel(title);heading.setTextFormat(Qt.TextFormat.PlainText);heading.setStyleSheet(styled('font-weight:600;color:#fbf6ff;font-size:15px',browser));heading.ensurePolished();heading.setToolTip(title);heading.setText(heading.fontMetrics().elidedText(title,Qt.TextElideMode.ElideRight,250));heading.setMinimumWidth(0);texts.addWidget(heading)
         label=QLabel(message);label.setTextFormat(Qt.TextFormat.PlainText);label.setWordWrap(True);texts.addWidget(label)
         row.addLayout(texts,1)
-        close=QPushButton();close.setIcon(menu_icon('close',14,'#bbbbc2' if private else '#cdb8ea'));close.setIconSize(QSize(14,14));close.setToolTip('Fermer');close.setFixedSize(26,26);close.setStyleSheet('QPushButton{padding:0;background:transparent;border:0;border-radius:8px}QPushButton:hover{background:rgba(160,100,240,50)}');close.clicked.connect(self.dismiss);row.addWidget(close,0,Qt.AlignmentFlag.AlignTop);layout.addLayout(row)
+        close=QPushButton();close.setIcon(menu_icon('close',14,'#bbbbc2' if private else ink(browser,'#cdb8ea').name()));close.setIconSize(QSize(14,14));close.setToolTip('Fermer');close.setFixedSize(26,26);close.setStyleSheet('QPushButton{padding:0;background:transparent;border:0;border-radius:8px}QPushButton:hover{background:rgba(160,100,240,50)}');close.clicked.connect(self.dismiss);row.addWidget(close,0,Qt.AlignmentFlag.AlignTop);layout.addLayout(row)
         if callback:
             actions=QHBoxLayout();actions.setContentsMargins(48,4,0,0)
             button=QPushButton(action_text);button.setCursor(Qt.CursorShape.PointingHandCursor);button.clicked.connect(lambda:(callback(),self.dismiss()));actions.addWidget(button);actions.addStretch();layout.addLayout(actions)
@@ -78,7 +77,7 @@ class UpdateToast(QFrame):
             alpha=(4 if self.private else 9)*(13-step)/12
             painter.setPen(QPen(tint(color,alpha),step*1.1));painter.setBrush(Qt.BrushStyle.NoBrush);painter.drawRoundedRect(card.translated(0,2),16+step*.5,16+step*.5)
         fill=QLinearGradient(card.topLeft(),card.bottomLeft())
-        fill.setColorAt(0,QColor('#202024' if self.private else '#1a1326'));fill.setColorAt(1,QColor('#18181b' if self.private else '#130e1d'))
+        fill.setColorAt(0,ink(self.browser,'#202024' if self.private else '#1a1326'));fill.setColorAt(1,ink(self.browser,'#18181b' if self.private else '#130e1d'))
         painter.fillPath(path,fill);painter.save();painter.setClipPath(path)
         blob(painter,QPointF(card.left()+40,card.top()-10),130,color,22 if self.private else 50)
         top=QLinearGradient(card.topLeft(),card.topRight());top.setColorAt(0,tint(color,0));top.setColorAt(.5,tint(lighter(color,150),120 if not self.private else 60));top.setColorAt(1,tint(color,0))

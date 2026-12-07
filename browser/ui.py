@@ -8,17 +8,17 @@ ASSETS=Path(__file__).parent/'assets'
 CONTROL_NAMES=['back','forward','reload','home','star','download','extensions','profile','settings','vpn','plus','close','min','max','search','video','shield','menu']
 _icons={}
 _toolbar_atlas=None
-def generated_icon(name,size=24,private=False):
+def generated_icon(name,size=24,private=False,color=None):
     """Toolbar icons: Nova 4.5 line icons with a violet gradient stroke."""
     if name not in CONTROL_NAMES:return QIcon()
-    key=(name,size,private)
+    key=(name,size,private,color)
     if key not in _icons:
         from PySide6.QtSvg import QSvgRenderer
         from PySide6.QtCore import QByteArray
         from design import svg_icon,ICONS
         symbol='shield' if name=='vpn' else name
         if symbol not in ICONS:return QIcon()
-        renderer=QSvgRenderer(QByteArray(svg_icon(symbol,'#d9d9de' if private else '#e4dcf3',width=1.9).encode()))
+        renderer=QSvgRenderer(QByteArray(svg_icon(symbol,color or ('#d9d9de' if private else '#e4dcf3'),width=1.9).encode()))
         icon=QIcon()
         for density in (1,2):
             pixmap=QPixmap(size*density,size*density);pixmap.fill(Qt.GlobalColor.transparent)
@@ -35,13 +35,14 @@ class NovaDialog(QDialog):
         self.setWindowFlags(Qt.WindowType.Dialog|Qt.WindowType.FramelessWindowHint)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
-        style=neutral_style(DIALOG_STYLE) if getattr(parent,'private',False) else DIALOG_STYLE
+        from glow import find_browser as _fb
+        style=styled(DIALOG_STYLE,_fb(parent) if parent is not None else None) if not getattr(parent,'private',False) else neutral_style(DIALOG_STYLE)
         self.setStyleSheet(style+'QDialog{background:transparent;border:0}QLabel#heading{font-size:18px}');self.setMinimumWidth(430)
         self.body=QVBoxLayout(self);self.body.setContentsMargins(26,24,26,24);self.body.setSpacing(16)
         row=QHBoxLayout()
         if symbol:
             from menus import menu_icon
-            image=QLabel();image.setFixedSize(28,28);image.setPixmap(menu_icon(symbol,26,'#bbbbbb' if getattr(parent,'private',False) else '#b6a5ea').pixmap(26,26));row.addWidget(image)
+            image=QLabel();image.setFixedSize(28,28);image.setPixmap(menu_icon(symbol,26,'#bbbbbb' if getattr(parent,'private',False) else ink(_fb(parent) if parent is not None else None,'#b6a5ea').name()).pixmap(26,26));row.addWidget(image)
         heading=QLabel(title);heading.setObjectName('heading');row.addWidget(heading);row.addStretch()
         close=QPushButton('×');close.setFixedSize(28,28);close.setObjectName('quiet');close.clicked.connect(self.reject);row.addWidget(close);self.body.addLayout(row)
         if subtitle:
@@ -61,9 +62,9 @@ class NovaDialog(QDialog):
         from glow import accent,blob,find_browser
         from PySide6.QtGui import QLinearGradient,QPainterPath
         r=QRectF(self.rect()).adjusted(0,0,-1,-1);path=QPainterPath();path.addRoundedRect(r,18,18)
-        fill=QLinearGradient(r.topLeft(),r.bottomLeft());fill.setColorAt(0,QColor('#222226' if private else '#1b1428'));fill.setColorAt(1,QColor('#1c1c1f' if private else '#140f1e'))
+        fill=QLinearGradient(r.topLeft(),r.bottomLeft());fill.setColorAt(0,ink(find_browser(self.parentWidget()),'#222226' if private else '#1b1428'));fill.setColorAt(1,ink(find_browser(self.parentWidget()),'#1c1c1f' if private else '#140f1e'))
         painter.fillPath(path,fill);painter.save();painter.setClipPath(path);blob(painter,QPoint(60,-20),160,accent(find_browser(self.parentWidget())),20 if private else 40);painter.restore()
-        painter.setPen(QColor('#414147' if private else '#3a2a52'));painter.setBrush(Qt.BrushStyle.NoBrush);painter.drawRoundedRect(r,18,18)
+        painter.setPen(ink(find_browser(self.parentWidget()),'#414147' if private else '#3a2a52'));painter.setBrush(Qt.BrushStyle.NoBrush);painter.drawRoundedRect(r,18,18)
     def showEvent(self,event):
         super().showEvent(event)
         from motion import fade_popup
@@ -161,6 +162,11 @@ class NovaTabBar(QTabBar):
             if selected:self.paint_selected(painter,pill)
             elif i==self.hover_index:
                 painter.setPen(Qt.PenStyle.NoPen);painter.setBrush(QColor(255,255,255,12) if getattr(self,'private_mode',False) else QColor(150,90,230,26));painter.drawRoundedRect(pill,14,14)
+            progress=getattr(view,'_load_progress',None) if view is not None else None
+            if progress is not None:
+                from glow import accent
+                bar=QRectF(pill.left()+14,pill.bottom()-2,max(.08,progress/100)*(pill.width()-28),2)
+                painter.setPen(Qt.PenStyle.NoPen);painter.setBrush(accent(self.browser).lighter(120));painter.drawRoundedRect(bar,1,1)
             pinned=bool(view is not None and getattr(view,'_pinned',False));narrow=rect.width()<85
             close=self.tabButton(i,QTabBar.ButtonPosition.RightSide)
             if close:close.setVisible(not pinned and (not narrow or selected))
@@ -168,20 +174,20 @@ class NovaTabBar(QTabBar):
                 image=self.tabIcon(i).pixmap(16,16);painter.drawPixmap(rect.x()+(rect.width()-16)//2 if narrow else rect.x()+14,rect.center().y()-8,image)
             if narrow:continue
             if state:
-                painter.setPen(QColor('#b68bdd'));painter.drawText(rect.adjusted(0,0,-33,0),Qt.AlignmentFlag.AlignVCenter|Qt.AlignmentFlag.AlignRight,state)
-            painter.setPen(QColor('#eeeeee' if selected else '#999999') if getattr(self,'private_mode',False) else QColor('#eee5fa' if selected else '#a89bbf'))
+                painter.setPen(ink(self.browser,'#b68bdd'));painter.drawText(rect.adjusted(0,0,-33,0),Qt.AlignmentFlag.AlignVCenter|Qt.AlignmentFlag.AlignRight,state)
+            painter.setPen(ink(self.browser,'#eeeeee' if selected else '#999999') if getattr(self,'private_mode',False) else ink(self.browser,'#eee5fa' if selected else '#a89bbf'))
             textRect=rect.adjusted(47 if getattr(self,'show_icons',True) else 17,0,-54 if state else -34,0)
             text=painter.fontMetrics().elidedText(self.tabText(i),Qt.TextElideMode.ElideRight,textRect.width())
             if selected and not getattr(self,'private_mode',False):
                 from glow import glowing_text,accent,lighter
-                glowing_text(painter,textRect,Qt.AlignmentFlag.AlignVCenter|Qt.AlignmentFlag.AlignLeft,text,QColor('#fbf6ff'),lighter(accent(self.browser),140),1.0,55)
+                glowing_text(painter,textRect,Qt.AlignmentFlag.AlignVCenter|Qt.AlignmentFlag.AlignLeft,text,ink(self.browser,'#fbf6ff'),lighter(accent(self.browser),140),1.0,55)
             else:painter.drawText(textRect,Qt.AlignmentFlag.AlignVCenter|Qt.AlignmentFlag.AlignLeft,text)
     def paint_selected(self,painter,pill):
         from glow import accent,tint,lighter,blob
         from PySide6.QtGui import QPainterPath,QLinearGradient,QPen
-        private=getattr(self,'private_mode',False);color=QColor('#9a9aa2') if private else accent(self.browser)
+        private=getattr(self,'private_mode',False);color=ink(self.browser,'#9a9aa2') if private else accent(self.browser)
         path=QPainterPath();path.addRoundedRect(pill,15,15)
-        fill=QLinearGradient(pill.topLeft(),pill.bottomLeft());fill.setColorAt(0,QColor('#2a2a2e' if private else '#24163a'));fill.setColorAt(1,QColor('#1e1e22' if private else '#170f26'))
+        fill=QLinearGradient(pill.topLeft(),pill.bottomLeft());fill.setColorAt(0,ink(self.browser,'#2a2a2e' if private else '#24163a'));fill.setColorAt(1,ink(self.browser,'#1e1e22' if private else '#170f26'))
         painter.save();painter.fillPath(path,fill);painter.setClipPath(path)
         blob(painter,QPointF(pill.center().x(),pill.bottom()),pill.height()*1.2,color,18 if private else 32)
         painter.setClipping(False)
@@ -190,6 +196,71 @@ class NovaTabBar(QTabBar):
         grad=QLinearGradient(line.topLeft(),line.topRight());grad.setColorAt(0,tint(color,0));grad.setColorAt(.5,tint(lighter(color,140),170));grad.setColorAt(1,tint(color,0))
         painter.fillRect(line,grad)
         painter.restore()
+
+
+# ---- Nova colour engine: accent hue, light theme and private grey ----
+import re as _re
+from functools import lru_cache as _lru
+_BASE_HUE=275/360  # Nova violet (#9338ff)
+
+def theme_state(browser):
+    """(private, light, accent) describing how colours must be rendered."""
+    private=bool(getattr(browser,'private',False))
+    prefs={}
+    try:prefs=browser.data.get('preferences',{})
+    except AttributeError:pass
+    accent=str(prefs.get('accent','#9338ff'))
+    if not _re.fullmatch(r'#[0-9a-fA-F]{6}',accent):accent='#9338ff'
+    return (private,prefs.get('theme')=='light' and not private,accent.lower())
+
+@_lru(maxsize=4096)
+def _map_rgb(r,g,b,light,accent):
+    color=QColor(r,g,b);h,s,l,_=color.getHslF()
+    if accent!='#9338ff' and h>=0 and s>.12 and .64<=h<=.88:
+        ah,asat,_,_=QColor(accent).getHslF()
+        if ah>=0 and asat>.15:h=(ah+(h-_BASE_HUE))%1.0
+    if light and not (s>.45 and .3<l<.72):
+        l=1.0-l
+        if l>.85:s*=.55
+        l=min(.985,max(.06,l))
+    out=QColor.fromHslF(max(0.0,h),min(1.0,s),l);return out.red(),out.green(),out.blue()
+
+def styled(style,browser):
+    """Apply accent, light theme or private grey to a stylesheet / HTML string."""
+    private,light,accent=theme_state(browser)
+    if private:return neutral_style(style)
+    if not light and accent=='#9338ff':return style
+    def hexed(match):
+        value=match.group()[1:]
+        if len(value)==3:value=''.join(ch*2 for ch in value)
+        alpha=value[6:8];c=QColor('#'+value[:6]);r,g,b=_map_rgb(c.red(),c.green(),c.blue(),light,accent)
+        return '#%02x%02x%02x'%(r,g,b)+alpha
+    style=_re.sub(r'#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6})(?![0-9a-fA-F])',hexed,style)
+    style=_re.sub(r'(?<=[:\s,("=])#[0-9a-fA-F]{3}(?![0-9a-zA-Z_-])',hexed,style)
+    if light:style=_re.sub(r'(?<=[:\s,"])white(?=[;}\s",)])',lambda m:hexed(_re.match('.*','#ffffff')),style)
+    def rgba(match):
+        r,g,b,a=match.groups();r,g,b=_map_rgb(int(r),int(g),int(b),light,accent);return f'rgba({r},{g},{b},{a})'
+    return _re.sub(r'rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)',rgba,style)
+
+def ink(browser,value,alpha=None):
+    """QColor for painted surfaces, following accent / light / private."""
+    c=QColor(value);private,light,accent=theme_state(browser)
+    if private:
+        v=round(.2126*c.red()+.7152*c.green()+.0722*c.blue());out=QColor(v,v,v)
+    else:out=QColor(*_map_rgb(c.red(),c.green(),c.blue(),light,accent))
+    out.setAlpha(c.alpha() if alpha is None else alpha);return out
+
+def apply_palette(root,browser):
+    """Restyle a widget tree (keeps the original stylesheets to re-apply later)."""
+    from PySide6.QtWidgets import QWidget
+    for widget in [root]+root.findChildren(QWidget):
+        if widget.property('nova_fixed_colors'):continue
+        raw=widget.property('nova_raw_style')
+        if raw is None:
+            raw=widget.styleSheet()
+            if not raw:continue
+            widget.setProperty('nova_raw_style',raw)
+        widget.setStyleSheet(styled(raw,browser))
 
 
 def neutral_style(style):

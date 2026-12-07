@@ -86,7 +86,8 @@ class Features:
             from private_home import render_private
             return render_private()
         from design import render_home
-        return render_home(self.data)
+        from ui import styled
+        return styled(render_home(self.data),self)
     def private_window(self,url=None,isolated=False):
         from private_access import PrivateAccess
         if not PrivateAccess(self).request():return
@@ -389,6 +390,7 @@ class Features:
         from ui import monochrome
         view=self.current();url=view.url().toString();host=host_of(url) if view.url().scheme() in ('http','https') else ''
         d=RoundedFrame(self,Qt.WindowType.Popup|Qt.WindowType.FramelessWindowHint);d.setObjectName('sitePanel');d.setFixedWidth(326);d.setStyleSheet(('QFrame#sitePanel{background:#19191d;border:1px solid #3a3a41;border-radius:14px}' if self.private else 'QFrame#sitePanel{background:#17111f;border:1px solid #34254a;border-radius:14px}')+'QLabel{color:#a5a5af;border:0;background:transparent;font-size:12px}QPushButton{background:transparent;border:0;border-radius:6px;color:#dddddf;text-align:left;padding:10px 5px;font-size:12px}QPushButton:hover{background:#2b2b31}QPushButton#more{text-align:center;color:#b3b3be;font-size:11px}')
+        d.setStyleSheet(__import__('ui').styled(d.styleSheet(),self))
         layout=QVBoxLayout(d);layout.setContentsMargins(17,16,17,10);layout.setSpacing(2);domain=QLabel(host or 'Page Nova');domain.setTextFormat(Qt.TextFormat.PlainText);domain.setWordWrap(True);domain.setStyleSheet('font-size:15px;font-weight:600;color:#ececef;padding-bottom:4px');layout.addWidget(domain)
         status=QLabel(('Connexion chiffrée · HTTPS' if getattr(view,'_load_ok',None) is True else 'HTTPS · Connexion non confirmée') if url.startswith('https://') else 'Page interne de Nova' if not host else 'Connexion non chiffrée · HTTP');layout.addWidget(status);layout.addSpacing(10)
         def separator():

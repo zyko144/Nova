@@ -28,7 +28,8 @@ def build_home(template,shortcuts,data):
     items=[{'title':n,'url':u,'index':i,'fallback':s} for i,(n,u,s) in enumerate(shortcuts[:-1]) if canonical_url(u) not in hidden]
     for entry in data.get('shortcuts',[]):
         items=[x for x in items if canonical_url(x['url'])!=canonical_url(entry['url'])]
-        items.append({'title':entry['title'],'url':entry['url'],'index':None,'fallback':''})
+        icon=str(entry.get('icon',''))
+        items.append({'title':entry['title'],'url':entry['url'],'index':None,'fallback':'','icon':icon if icon.startswith('data:image/png;base64,') and len(icon)<300000 and re.fullmatch(r'data:image/png;base64,[A-Za-z0-9+/=]+',icon) else ''})
     items=items[:8]+[{'title':'Ajouter','url':'https://nova.local/add','index':5,'fallback':shortcuts[-1][2]}]
     for item in items:
         if item['title']=='Google':item.update(title='Nova Search',url=data.get('nova_search_base','https://nova.local/') if data.get('preferences',{}).get('search_engine','Google')=='Nova Search' else 'https://www.google.com/',index=None)
@@ -39,12 +40,13 @@ def build_home(template,shortcuts,data):
             inner=LOGO
         elif brands and item['index'] is not None:
             i=item['index'];inner=f'<span class="brandSprite" style="background-position:{-(i%3)*44}px {-(i//3)*44}px"></span>'
+        elif item.get('icon'):inner=f'<img class="siteIcon" alt="" src="{item["icon"]}">'
         else:inner=f'<span class="customInitial">{escape(item["title"][:1].upper())}</span>'
         tiles.append(f'<a href="{escape(item["url"],quote=True)}"><div class="tile">{inner}</div>{escape(item["title"])}</a>')
     start=template.index('<div class="links">');end=template.index('</div></main>',start)
     result=template[:start]+'<div class="links">'+''.join(tiles)+template[end:]
     result=result.replace("default-src 'none';", "default-src 'none'; img-src data:;")
-    css=f'''.brandSprite{{display:block;width:44px;height:44px;background-image:url('{brands}');background-size:132px 88px;background-repeat:no-repeat}}.customInitial{{font-size:26px;color:#c7a0ff;font-weight:600}}.links{{justify-content:center;gap:32px;flex-wrap:wrap}}.tile{{width:90px;height:76px;border-radius:22px}}.tile svg{{width:34px;height:34px}}.links a{{font-size:14px}}'''
+    css=f'''.brandSprite{{display:block;width:44px;height:44px;background-image:url('{brands}');background-size:132px 88px;background-repeat:no-repeat}}.customInitial{{font-size:26px;color:#c7a0ff;font-weight:600}}.siteIcon{{width:36px;height:36px;border-radius:9px;object-fit:contain}}.links{{justify-content:center;gap:32px;flex-wrap:wrap}}.tile{{width:90px;height:76px;border-radius:22px}}.tile svg{{width:34px;height:34px}}.links a{{font-size:14px}}'''
     if controls:
         css+=f'''.novaControl{{display:inline-block;width:30px;height:30px;background-image:url('{controls}');background-size:120px 120px;background-repeat:no-repeat}}.settings svg{{display:none}}.settings:after{{content:'';width:30px;height:30px;background-image:url('{controls}');background-size:120px 120px;background-position:0 -60px}}.shield{{background:none;clip-path:none;width:30px;height:30px}}.shield:after{{content:'';width:30px;height:30px;display:block;background-image:url('{controls}');background-size:120px 120px;background-position:-30px -60px}}'''
         result=result.replace('<span class="shield">✓</span>','<span class="shield"></span>')

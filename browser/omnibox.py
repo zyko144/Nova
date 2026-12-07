@@ -61,14 +61,7 @@ class AddressStyle(QProxyStyle):
 
 class Omnibox:
     def setup_address_actions(self):
-        from design import svg_icon
-        self._omni_icons={}
-        private=getattr(self,'private',False)
-        base='#cfcfd5' if private else '#d6cbe9';on='#e6e6ea' if private else '#c9a7ff'
-        for name in ('install','installed','zoom','star'):
-            self._omni_icons[name]=render_svg(svg_icon(name,base,width=1.9))
-        filled=svg_icon('star',on,width=1.6).replace('fill="none"',f'fill="{on}"',1)
-        self._omni_icons['star_on']=render_svg(filled)
+        self.setup_omnibox_icons()
         self._address_style=AddressStyle();self._address_style.setParent(self.address);self.address.setStyle(self._address_style)
         Pos=QLineEdit.ActionPosition.TrailingPosition
         self.star_action=self.address.addAction(self._omni_icons['star'],Pos)
@@ -79,6 +72,17 @@ class Omnibox:
         self.install_action.setToolTip('Installer ce site comme application');self.install_action.triggered.connect(self.install_current_site);self.install_action.setVisible(False)
         from glow import AddressGlow
         self.address_glow=AddressGlow(self.address,self)
+
+    def setup_omnibox_icons(self):
+        from design import svg_icon
+        from ui import ink
+        self._omni_icons={}
+        private=getattr(self,'private',False)
+        base='#cfcfd5' if private else ink(self,'#d6cbe9').name();on='#e6e6ea' if private else ink(self,'#c9a7ff').name()
+        for name in ('install','installed','zoom','star','lock','info','search'):
+            self._omni_icons[name]=render_svg(svg_icon(name,base,width=1.9))
+        filled=svg_icon('star',on,width=1.6).replace('fill="none"',f'fill="{on}"',1)
+        self._omni_icons['star_on']=render_svg(filled)
 
     def refresh_address_actions(self):
         if not hasattr(self,'star_action'):return
@@ -93,6 +97,10 @@ class Omnibox:
         factor=view.zoomFactor() if isinstance(view,QWebEngineView) else 1.0
         self.zoom_action.setVisible(abs(factor-1.0)>.01)
         self.zoom_action.setToolTip(f'Zoom {round(factor*100)} % · cliquer pour revenir à 100 %')
+        if hasattr(self,'lead_action'):
+            secure=url.startswith('https://')
+            self.lead_action.setIcon(self._omni_icons['lock' if secure else 'info' if url.startswith('http://') else 'search'])
+            self.lead_action.setToolTip('Connexion sécurisée · infos et autorisations du site' if secure else 'Connexion non chiffrée · infos du site' if url.startswith('http://') else 'Rechercher ou entrer une adresse')
         info=getattr(view,'_nova_installable',None) if web and not self.private else None
         if info and info.get('origin')!=origin_of(url):info=None
         installed=bool(info) and info['origin'] in self.data.get('installed_apps',{})

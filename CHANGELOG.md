@@ -8,6 +8,12 @@
 - Menus, panneaux (protection, téléchargements) et boîtes de dialogue au même style violet que les paramètres, halo sous les boutons principaux, anneau autour de la couleur d’accent choisie.
 - Onglet actif avec un trait néon fixe, contour lumineux de la barre d’adresse au focus, page d’accueil plus calme.
 - Plus d’avertissement « Texte non envoyé » : les onglets et la fenêtre se ferment directement.
+- Couleur d’accent appliquée partout (fenêtre, onglets, menus, panneaux, dialogues, notifications, paramètres, accueil) et nouveau thème Clair.
+- Taille de l’interface réglable (90 à 150 %), icônes des sections de paramètres en couleur.
+- Panneau Téléchargements en lignes de 56 px avec barre de progression aux couleurs de Nova.
+- Logos réels des sites sur les tuiles d’accueil ajoutées (récupérés sur le site lui-même, sans service tiers).
+- Barre de chargement fine dans l’onglet, cadenas cliquable à gauche de la barre d’adresse, raccourcis clavier dans les infobulles (Ctrl+J téléchargements, Alt+F menu), fermeture d’onglet animée, onglets compacts automatiques sur petite fenêtre.
+- Liens vers des applications (claude://, mailto:, discord://…) proposés à l’ouverture au lieu d’être ignorés ; fenêtres de connexion (OAuth) ouvertes même après un chargement ; cadres blob:/data: autorisés.
 - Tout respecte le réglage « Animations discrètes » et celui de Windows. Navigation privée en gris.
 
 ## 4.4.1 — Écran d’import natif
