@@ -442,6 +442,41 @@ class SettingsPage(InternalPage):
                 b.data['external_protocols']=[];b.save();b.updater.notify('Applications oubliées','Nova redemandera avant d’ouvrir une application depuis un site.',symbol='link')
             apps=QPushButton('Oublier');apps.clicked.connect(forget_apps);preference_row(rows,'Liens vers des applications','Sites autorisés à ouvrir Claude, Discord, la messagerie… sans confirmation.',apps)
             self.toggle(layout,'Limiter les adresses réseau exposées par WebRTC','webrtc_public',True,b.apply_web_preferences)
+            rows=section(layout,'Connexion et réseau')
+            https=Toggle();bind_preference(b,https,'https_only',True)
+            preference_row(rows,'HTTPS uniquement','Passe chaque site en connexion chiffrée. Si un site ne la propose pas, Nova vous laisse choisir de continuer en HTTP.',https)
+            def manage_http():
+                from ui import NovaDialog
+                d=NovaDialog(b,'Sites autorisés en HTTP','Ces sites s’ouvrent sans chiffrement.',symbol='info')
+                hosts=sorted(b.http_exceptions)
+                if not hosts:d.body.addWidget(QLabel('Aucune exception.'))
+                for host in hosts:
+                    line=QHBoxLayout();line.addWidget(QLabel(host));line.addStretch();remove=QPushButton('Retirer')
+                    def drop(checked=False,h=host,button=remove):
+                        b.http_exceptions.discard(h);b.data['http_exceptions']=sorted(b.http_exceptions);b.save();button.setEnabled(False);button.setText('Retiré')
+                    remove.clicked.connect(drop);line.addWidget(remove);d.body.addLayout(line)
+                d.buttons('Fermer','Annuler');d.exec()
+            exceptions=QPushButton('Gérer');exceptions.clicked.connect(manage_http)
+            preference_row(rows,'Exceptions HTTP','Sites que vous avez choisi d’ouvrir sans chiffrement.',exceptions)
+            proxy_mode=QComboBox();proxy_mode.setFixedWidth(190)
+            for key,label in [('system','Proxy du système'),('none','Aucun proxy'),('manual','Proxy manuel'),('tor','Tor (logiciel Tor lancé)')]:proxy_mode.addItem(label,key)
+            proxy_mode.setCurrentIndex(max(0,proxy_mode.findData(b.data['preferences'].get('proxy_mode','system'))))
+            proxy_field=QLineEdit(b.data['preferences'].get('proxy',''));proxy_field.setPlaceholderText('socks5://hôte:port ou http://hôte:port');proxy_field.setFixedWidth(260)
+            proxy_field.setVisible(proxy_mode.currentData()=='manual')
+            def proxy_changed(*_):
+                import re
+                b.data['preferences']['proxy_mode']=proxy_mode.currentData();proxy_field.setVisible(proxy_mode.currentData()=='manual')
+                value=proxy_field.text().strip()
+                if not value or re.fullmatch(r'(http|https|socks4|socks5)://[A-Za-z0-9.\-]{1,253}:\d{1,5}',value):b.data['preferences']['proxy']=value
+                b.save();b.updater.notify('Réseau','Le proxy sera appliqué au prochain démarrage de Nova.',symbol='shield')
+            proxy_mode.currentIndexChanged.connect(proxy_changed);proxy_field.editingFinished.connect(proxy_changed)
+            proxy_box=QWidget();proxy_line=QHBoxLayout(proxy_box);proxy_line.setContentsMargins(0,0,0,0);proxy_line.addWidget(proxy_field);proxy_line.addWidget(proxy_mode)
+            preference_row(rows,'Proxy','Pour Tor, lancez d’abord le logiciel Tor (port 9050). Appliqué au prochain démarrage.',proxy_box)
+            if not b.private:
+                from protection_extra import week_key
+                week=b.data.get('privacy_stats',{}).get(week_key(),{})
+                frame,c=card('Cette semaine',f"{week.get('blocked',0)} pubs et traqueurs bloqués · {week.get('https',0)} pages passées en HTTPS");layout.addWidget(frame)
+                c.addWidget(text('Un bilan est affiché chaque lundi. Les chiffres restent sur cet ordinateur.'))
         elif index==3:
             frame,c=card('VPN','VPN non configuré');layout.addWidget(frame)
             iconlabel=QLabel();iconlabel.setPixmap(generated_icon('vpn',72).pixmap(72,72));c.addWidget(iconlabel)
@@ -490,6 +525,14 @@ class SettingsPage(InternalPage):
             frame,start=card('Démarrage');layout.addWidget(frame)
             self.toggle(start,'Lancer Nova à l’ouverture de Windows','start_with_windows',True,set_startup)
             self.toggle(start,'Ouvrir en plein écran (F11 pour quitter)','start_fullscreen',True)
+            if not b.private:
+                frame,pc=card('Couleur du profil','Repérez d’un coup d’œil le profil actif (point à côté du logo).');layout.addWidget(frame)
+                line=QHBoxLayout();line.setSpacing(10)
+                for color in ['','#a66bff','#4f9dff','#2fc4a0','#ff8a4c','#ff5c8a','#e8c547']:
+                    swatch=QPushButton('∅' if not color else '');swatch.setFixedSize(30,30);swatch.setProperty('nova_fixed_colors',True);swatch.setCursor(Qt.CursorShape.PointingHandCursor)
+                    swatch.setStyleSheet(f'QPushButton{{background:{color or "transparent"};border-radius:15px;border:2px solid #3a2a52;color:#aaa}}');swatch.setToolTip('Aucune' if not color else color)
+                    swatch.clicked.connect(lambda checked=False,v=color:b.set_profile_color(v));line.addWidget(swatch)
+                line.addStretch();pc.addLayout(line)
             action(layout,'Définir Nova comme navigateur par défaut',b.make_default)
             action(layout,"Importer mes données…",b.open_import)
             frame,c=card('Compte Google','Votre nom, votre photo et votre identité dans Nova.');layout.addWidget(frame);action(c,'Ouvrir mon compte',b.open_account,True);c.addWidget(text('Connexion Google uniquement pour le moment. La synchronisation cloud reste désactivée.'))
@@ -499,6 +542,12 @@ class SettingsPage(InternalPage):
             self.toggle(c,'Remplir les identifiants enregistrés sur le même site','autofill',True)
             self.toggle(c,'Retenir les adresses e-mail utilisées dans les formulaires','remember_emails',True)
             self.toggle(c,'Déverrouiller le remplissage avec Windows Hello','hello_vault',False)
+            lock=QComboBox();lock.setFixedWidth(150)
+            for minutes in (1,2,5,15,30):lock.addItem(f'{minutes} min',minutes)
+            lock.setCurrentIndex(max(0,lock.findData(int(b.data['preferences'].get('vault_lock_minutes',2)))))
+            lock.currentIndexChanged.connect(lambda i:(b.data['preferences'].__setitem__('vault_lock_minutes',lock.itemData(i)),b.save()))
+            preference_row(c,'Reverrouiller le coffre après','Après Windows Hello, le remplissage reste déverrouillé ce temps-là.',lock)
+            c.addWidget(text('Clic droit dans un champ de mot de passe : « Suggérer un mot de passe fort ». Le coffre signale les mots de passe réutilisés.'))
             action(c,'Gérer les identifiants',b.open_vault)
             c.addWidget(text('Nova demande votre accord avant chaque nouvel enregistrement de mot de passe. Le remplissage est limité au même site HTTPS. Le coffre n’est jamais envoyé à Nova Sync.'))
         else:

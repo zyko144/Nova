@@ -26,6 +26,11 @@
 - Les sites qui affichent « navigateur non pris en charge » proposent d’ouvrir la page dans le moteur compatible.
 - Les téléchargements interrompus peuvent être relancés au démarrage suivant.
 - Mises à jour en arrière-plan : téléchargées et vérifiées en silence, installées à la fermeture (bouton « Redémarrer maintenant »).
+- Autorisations par site claires (Demander / Autoriser / Bloquer pour caméra, micro, position, notifications) depuis le cadenas ; effacement des données du site au même endroit.
+- Bloqueur de pubs et traqueurs dans le moteur classique avec compteur par page et désactivation par site ; bilan hebdomadaire local.
+- Mots de passe : alerte sur les mots de passe réutilisés, générateur au clic droit dans un champ, délai de reverrouillage du coffre réglable.
+- HTTPS uniquement avec exceptions mémorisées : un site sans HTTPS propose « Continuer en HTTP » (il était inaccessible avant).
+- Proxy système, aucun, manuel ou Tor (logiciel Tor requis), appliqué au démarrage ; couleur par profil.
 - Tout respecte le réglage « Animations discrètes » et celui de Windows. Navigation privée en gris.
 
 ## 4.4.1 — Écran d’import natif

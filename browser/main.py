@@ -74,8 +74,11 @@ class Page(QWebEnginePage):
             return False
         if main and url.scheme() in ('http','https'):
             if not self.window.permit_navigation(url,self.window.current()):return False
-            target=upgrade_http(url.toString(),self.window.http_exceptions)
-            if target!=url.toString():QTimer.singleShot(0,lambda:self.setUrl(QUrl(target)));return False
+            target=self.window.https_target(url.toString())
+            if target!=url.toString():
+                if not hasattr(self,'_upgraded_hosts'):self._upgraded_hosts=set()
+                self._upgraded_hosts.add(QUrl(target).host())
+                QTimer.singleShot(0,lambda:self.setUrl(QUrl(target)));return False
         if main and not self.media_bypass and media_url(url) and helper_path().exists():
             QTimer.singleShot(0,lambda:self.window.open_media(url,self))
             return False
@@ -115,6 +118,7 @@ class NovaWebView(QWebEngineView):
             menu.addSeparator()
         if request.selectedText():menu.addAction(menu_icon('copy'),'Copier la sélection').triggered.connect(lambda:self.page().triggerAction(QWebEnginePage.WebAction.Copy))
         if request.isContentEditable():menu.addAction(menu_icon('paste'),'Coller').triggered.connect(lambda:self.page().triggerAction(QWebEnginePage.WebAction.Paste))
+        if request.isContentEditable() and not self.window.private:menu.addAction(menu_icon('key'),'Suggérer un mot de passe fort').triggered.connect(lambda:self.window.suggest_password(self))
         menu.addAction(menu_icon('back'),'Retour').triggered.connect(self.back)
         menu.addAction(menu_icon('forward'),'Suivant').triggered.connect(self.forward)
         menu.addAction(menu_icon('reload'),'Actualiser').triggered.connect(self.reload)
@@ -128,9 +132,10 @@ from omnibox import Omnibox
 from performance import Performance,startup_flags
 from tabs_extra import Tabs
 from reliability import Reliability
+from protection_extra import Protection
 from security import upgrade_http,suspicious
 
-class Browser(Omnibox,Performance,Tabs,Reliability,Features,QMainWindow):
+class Browser(Omnibox,Performance,Tabs,Reliability,Protection,Features,QMainWindow):
     searchStatus=Signal(str)
     preferenceChanged=Signal(str,object)
     def __init__(self,private=False,isolated=False):
@@ -203,6 +208,7 @@ class Browser(Omnibox,Performance,Tabs,Reliability,Features,QMainWindow):
         chrome=QWidget(); chrome.setObjectName('chrome'); column=QVBoxLayout(chrome); column.setContentsMargins(0,0,0,0); column.setSpacing(0)
         self.titlebar=TitleBar(self); row=QHBoxLayout(self.titlebar); row.setContentsMargins(14,0,0,0); row.setSpacing(0)
         logo=QLabel();logo.setFixedWidth(36);logo.setAlignment(Qt.AlignmentFlag.AlignCenter);logo.setPixmap(icon('logo',30).pixmap(30,30));row.addWidget(logo);row.addSpacing(12)
+        self.profile_dot=QLabel();self.profile_dot.setFixedSize(8,8);self.profile_dot.hide();row.addWidget(self.profile_dot,0,Qt.AlignmentFlag.AlignVCenter);row.addSpacing(6)
         self.top_tabs=NovaTabBar(); self.top_tabs.setDocumentMode(True); self.top_tabs.setTabsClosable(True); self.top_tabs.setMovable(True); self.top_tabs.setExpanding(False)
         self.top_tabs.currentChanged.connect(self.activate_tab)
         self.top_tabs.tabCloseRequested.connect(self.close_tab)
@@ -268,6 +274,8 @@ class Browser(Omnibox,Performance,Tabs,Reliability,Features,QMainWindow):
         self.init_performance()
         self.init_tabs_extra()
         self.init_reliability()
+        self.init_protection()
+        self.show_profile_color()
         QTimer.singleShot(0,self.start_session)
     def save(self):
         self._save_timer.stop()
@@ -669,7 +677,7 @@ class Browser(Omnibox,Performance,Tabs,Reliability,Features,QMainWindow):
         self.address.clearFocus()
         if not self.permit_navigation(url,self.current()):return
         self._displayed_address = self.address.text()
-        url=QUrl(upgrade_http(url.toString(),self.http_exceptions))
+        url=QUrl(self.https_target(url.toString()))
         if url.scheme()=='nova':
             if url.host()=='search':self.navigate(QUrl(self.search_url(parse_qs(urlsplit(url.toString()).query).get('q',[''])[0])));return
             self.open_account() if url.host()=='account' else self.open_settings();return
@@ -847,7 +855,7 @@ class Browser(Omnibox,Performance,Tabs,Reliability,Features,QMainWindow):
             # openIn() owns the first navigation and the connection to window.opener.
             return view
         if isinstance(url,QUrl):
-            if self.permit_navigation(url,view):view.setUrl(QUrl(upgrade_http(url.toString(),self.http_exceptions)))
+            if self.permit_navigation(url,view):view.setUrl(QUrl(self.https_target(url.toString())))
         else:
             page.home_pending=True
             view.setHtml(self.home_markup(),QUrl('about:blank'))
@@ -972,7 +980,7 @@ class Browser(Omnibox,Performance,Tabs,Reliability,Features,QMainWindow):
             return
         if self.data['preferences'].get('hello_vault',False) and not verified and time.monotonic()>self.hello_until:
             def unlocked(ok):
-                if ok and self.tabs.indexOf(view)>=0 and secure_origin(view.url().toString())==origin:self.hello_until=time.monotonic()+120;self.fill_credentials(view,username,True)
+                if ok and self.tabs.indexOf(view)>=0 and secure_origin(view.url().toString())==origin:self.hello_until=time.monotonic()+self.vault_unlock_seconds();self.fill_credentials(view,username,True)
             self.hello.verify(unlocked);return
         records=self.vault.for_site(origin);prefs=self.data['preferences'];record=next((x for x in records if x['username'].strip().casefold()==username.strip().casefold()),None)
         if record is None and not username and len(records)==1:record=records[0]
@@ -986,8 +994,11 @@ class Browser(Omnibox,Performance,Tabs,Reliability,Features,QMainWindow):
         if self.vault is None:dialog.body.addWidget(QLabel('Le coffre Windows est indisponible.'))
         else:
             scroll=QScrollArea();scroll.setWidgetResizable(True);scroll.setMaximumHeight(330);scroll.setMinimumHeight(120);scroll.setStyleSheet('QScrollArea{border:0;background:transparent}');content=QWidget();items=QVBoxLayout(content)
+            reused=self.reused_passwords()
+            if reused:
+                warn=QLabel(f'⚠ {sum(1 for r in self.vault.data["credentials"] if r.get("password") in reused)} identifiants partagent un mot de passe déjà utilisé ailleurs. Changez-les pour limiter les risques.');warn.setWordWrap(True);warn.setStyleSheet('color:#ffb38a');dialog.body.addWidget(warn)
             for record in list(self.vault.data['credentials']):
-                row=QHBoxLayout();label=QLabel(record['origin']+'\n'+record['username']);label.setTextFormat(Qt.TextFormat.PlainText);row.addWidget(label);row.addStretch();button=QPushButton('Supprimer');row.addWidget(button);items.addLayout(row)
+                row=QHBoxLayout();label=QLabel(record['origin']+'\n'+record['username']+('  ·  mot de passe réutilisé' if record.get('password') in reused else ''));label.setTextFormat(Qt.TextFormat.PlainText);row.addWidget(label);row.addStretch();button=QPushButton('Supprimer');row.addWidget(button);items.addLayout(row)
                 def remove(checked=False,r=record,b=button):
                     if QMessageBox.question(dialog,'Supprimer cet identifiant ?',r['origin']+'\n'+r['username'])==QMessageBox.StandardButton.Yes:self.vault.delete(r['origin'],r['username']);b.setEnabled(False);b.setText('Supprimé')
                 button.clicked.connect(remove)

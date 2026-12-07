@@ -28,6 +28,11 @@ def startup_flags():
     flags=os.environ.get('QTWEBENGINE_CHROMIUM_FLAGS','').split()
     if prefs.get('optimized_mode'):
         flags+=['--renderer-process-limit=4','--enable-low-end-device-mode','--disable-features=BackForwardCache']
+    import re
+    mode=prefs.get('proxy_mode','system');proxy=str(prefs.get('proxy',''))
+    if mode=='none':flags.append('--no-proxy-server')
+    elif mode=='tor':flags.append('--proxy-server=socks5://127.0.0.1:9050')
+    elif mode=='manual' and re.fullmatch(r'(http|https|socks4|socks5)://[A-Za-z0-9.\-]{1,253}:\d{1,5}',proxy):flags.append('--proxy-server='+proxy)
     flags=[f for i,f in enumerate(flags) if f and f not in flags[:i]]
     if flags:os.environ['QTWEBENGINE_CHROMIUM_FLAGS']=' '.join(flags)
 
