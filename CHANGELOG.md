@@ -1,3 +1,13 @@
+## 4.5.0 — Lueurs et barre d’adresse
+
+- Barre d’adresse façon Edge/Chrome : bouton « Installer ce site comme application » quand le site le propose (raccourci menu Démarrer et Bureau, désinstallation au même endroit), indicateur de zoom (Ctrl + / Ctrl - / Ctrl 0) et étoile des favoris qui se remplit (Ctrl+D pour ajouter ou retirer).
+- Nouvelles icônes Nova dessinées en lignes arrondies avec un dégradé violet, dans la barre d’outils, les onglets et les paramètres.
+- Onglets : onglet actif lumineux avec une lueur qui passe et un trait néon, survol mis en évidence.
+- Paramètres refaits : surlignage collé au bord gauche (texte décalé), libellés plus grands, lueur violette qui passe derrière les lettres, grand titre animé, cartes et interrupteurs lumineux, recherche de réglage repensée.
+- Notifications refaites : carte néon animée, lueur qui traverse le texte, pastille d’icône, barre de temps (pause au survol), entrée et sortie animées.
+- Ligne lumineuse sous la barre d’outils, contour néon animé de la barre d’adresse, page d’accueil avec aurore, logo qui respire et tuiles qui brillent.
+- Toutes les animations s’arrêtent avec le réglage « Animations discrètes » ou le réglage d’animations de Windows. Navigation privée en gris.
+
 ## 4.4.1 — Écran d’import natif
 
 - Présentation adaptable à la fenêtre, avec des contrôles natifs, une mascotte animée et des boutons au dégradé violet-orange animé au survol et au focus clavier.

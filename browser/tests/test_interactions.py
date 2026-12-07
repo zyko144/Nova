@@ -45,7 +45,7 @@ class InteractionTest(unittest.TestCase):
         page=window.open_settings(2);self.app.processEvents()
         for width in (1672,1100,900):
             window.resize(width,750);self.app.processEvents()
-            self.assertEqual(page.content.x(),245)
+            self.assertEqual(page.content.x(),270)
             for button in page.findChildren(QPushButton):
                 if button.isVisible():self.assertLessEqual(button.mapTo(page,QPoint(button.width(),0)).x(),page.width())
         # Many tabs must share the available width rather than disappear.
