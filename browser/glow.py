@@ -104,20 +104,6 @@ def glowing_text(painter,rect,flags,text,color,glow,radius=1.2,alpha=70):
     painter.setPen(color);painter.drawText(QRectF(rect),flags,text)
 
 
-class GlowLine(QWidget):
-    """Thin line under the toolbar with a light travelling along it."""
-    def __init__(self,browser,parent=None):
-        super().__init__(parent);self.browser=browser
-        self.setFixedHeight(2);self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-        self.ticker=Ticker(self,browser,interval=40)
-    def paintEvent(self,event):
-        painter=QPainter(self);color=accent(self.browser);r=QRectF(self.rect())
-        painter.fillRect(r,tint(color,38))
-        t=phase(6.0) if self.ticker.timer.isActive() else .5
-        sweep_band(painter,r,color,t,alpha=210,width_ratio=.22)
-        sweep_band(painter,r,color,(t+.5)%1,alpha=90,width_ratio=.12)
-
-
 class AddressGlow(QWidget):
     """Animated neon outline drawn over the address field while it has focus."""
     def __init__(self,field,browser):
@@ -194,24 +180,11 @@ class GlowNavDelegate(QStyledItemDelegate):
 
 
 class GlowTitle(QLabel):
-    """Large page title with a purple light gliding behind the letters."""
+    """Large settings page title (plain, no animated glow)."""
     def __init__(self,text,browser,size=30,parent=None):
         super().__init__(text,parent);self.browser=browser;self.size=size
-        font=QFont('Segoe UI');font.setPixelSize(size);font.setWeight(QFont.Weight.DemiBold);self.title_font=font
-        self.setStyleSheet(f'font-size:{size}px;font-weight:600;background:transparent')
-        self.setMinimumHeight(int(size*1.6));self.ticker=Ticker(self,browser,interval=40)
-    def sizeHint(self):
-        from PySide6.QtGui import QFontMetrics
-        return QSize(QFontMetrics(self.title_font).horizontalAdvance(self.text())+40,int(self.size*1.6))
-    def minimumSizeHint(self):return QSize(120,int(self.size*1.6))
-    def paintEvent(self,event):
-        painter=QPainter(self);painter.setRenderHint(QPainter.RenderHint.Antialiasing);painter.setRenderHint(QPainter.RenderHint.TextAntialiasing)
-        color=accent(self.browser);painter.setFont(self.title_font)
-        width=min(self.width(),painter.fontMetrics().horizontalAdvance(self.text())+12)
-        t=phase(4.2) if self.ticker.timer.isActive() else .35
-        blob(painter,QPointF(width*t,self.height()/2),self.size*1.25,color,85)
-        blob(painter,QPointF(width*((t+.5)%1),self.height()/2),self.size*.8,lighter(color,120),45)
-        glowing_text(painter,QRectF(0,0,self.width(),self.height()),Qt.AlignmentFlag.AlignVCenter|Qt.AlignmentFlag.AlignLeft,self.text(),QColor('#fbf7ff'),lighter(color,140),1.4,75)
+        self.setStyleSheet(f'font-size:{size}px;font-weight:600;color:#fbf7ff;background:transparent')
+        self.setMinimumHeight(int(size*1.5))
 
 
 class CardGlow(QObject):

@@ -119,12 +119,7 @@ class NovaTabBar(QTabBar):
         self.setStyleSheet('QTabBar{background:transparent;border:0}QTabBar::tab{height:42px;min-width:220px;padding:0 12px;margin:0;border:0;background:transparent}QTabBar QToolButton{background:transparent;border:0;border-radius:8px;padding:0}QTabBar QToolButton:hover{background:rgba(130,70,200,30)}')
         self.hover_index=-1;self.browser=None;self._ticker=None
     def attach(self,browser):
-        from glow import Ticker
         self.browser=browser
-        def region():
-            index=self.currentIndex()
-            return QRectF(self.tabRect(index)) if index>=0 else QRectF()
-        self._ticker=Ticker(self,browser,interval=40,region=region)
     def mouseMoveEvent(self,event):
         index=self.tabAt(event.position().toPoint())
         if index!=self.hover_index:self.hover_index=index;self.update()
@@ -174,16 +169,13 @@ class NovaTabBar(QTabBar):
                 glowing_text(painter,textRect,Qt.AlignmentFlag.AlignVCenter|Qt.AlignmentFlag.AlignLeft,text,QColor('#fbf6ff'),lighter(accent(self.browser),140),1.0,55)
             else:painter.drawText(textRect,Qt.AlignmentFlag.AlignVCenter|Qt.AlignmentFlag.AlignLeft,text)
     def paint_selected(self,painter,pill):
-        from glow import accent,tint,lighter,sweep_band,blob,phase
+        from glow import accent,tint,lighter,blob
         from PySide6.QtGui import QPainterPath,QLinearGradient,QPen
         private=getattr(self,'private_mode',False);color=QColor('#9a9aa2') if private else accent(self.browser)
         path=QPainterPath();path.addRoundedRect(pill,15,15)
         fill=QLinearGradient(pill.topLeft(),pill.bottomLeft());fill.setColorAt(0,QColor('#2a2a2e' if private else '#24163a'));fill.setColorAt(1,QColor('#1e1e22' if private else '#170f26'))
         painter.save();painter.fillPath(path,fill);painter.setClipPath(path)
-        moving=self._ticker is not None and self._ticker.timer.isActive()
-        t=phase(4.0) if moving else .3
-        sweep_band(painter,pill,color,t,alpha=40 if private else 70,width_ratio=.5)
-        blob(painter,pill.bottomLeft()+QPointF(pill.width()*t,0),pill.height()*1.1,color,30 if private else 60)
+        blob(painter,QPointF(pill.center().x(),pill.bottom()),pill.height()*1.1,color,25 if private else 45)
         painter.setClipping(False)
         painter.setPen(QPen(tint(lighter(color,130),70 if private else 105),1));painter.setBrush(Qt.BrushStyle.NoBrush);painter.drawPath(path)
         line=QRectF(pill.left()+18,pill.bottom()-1.5,pill.width()-36,2)

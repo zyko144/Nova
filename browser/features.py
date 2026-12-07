@@ -367,7 +367,8 @@ class Features:
         active=[v for v in (self.tabs.widget(i) for i in range(self.tabs.count())) if getattr(v,'_capture_audio',False) or getattr(v,'_capture_video',False)]
         self.capture_indicator.setText('● Micro / caméra · '+', '.join(host_of(v.url().toString()) for v in active)[:70]);self.capture_indicator.setVisible(bool(active))
     def confirm_close(self,view):
-        return not getattr(view,'_dirty',False) or NovaMessage.question(self,'Texte non envoyé','Cet onglet contient du texte saisi dans un formulaire. Fermer et perdre cette saisie ?')==NovaMessage.StandardButton.Yes
+        """Tabs and windows close immediately, without an unsent-text prompt."""
+        return True
     def build_site_panel(self):
         from surfaces import RoundedFrame
         from PySide6.QtWidgets import QFrame

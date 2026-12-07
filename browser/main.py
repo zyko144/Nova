@@ -209,8 +209,6 @@ class Browser(Omnibox,Features,QMainWindow):
         column.addWidget(self.titlebar)
         self.bar=bar=QToolBar('Navigation'); bar.setMovable(False); bar.setIconSize(QSize(22,22)); bar.setFixedHeight(58)
         column.addWidget(bar)
-        from glow import GlowLine
-        self.chrome_glow=GlowLine(self,chrome);column.addWidget(self.chrome_glow)
         self.setMenuWidget(chrome); self.chrome=chrome
         for name, callback, shortcut,tip in [('back', self.go_back, 'Alt+Left','Précédent'), ('forward', self.go_forward, 'Alt+Right','Suivant'), ('reload', lambda:self.current().reload(), 'Ctrl+R','Actualiser'), ('home', self.home, 'Alt+Home','Accueil')]:
             action = bar.addAction(icon(name),tip); action.triggered.connect(lambda checked=False, cb=callback:cb()); action.setShortcut(shortcut)

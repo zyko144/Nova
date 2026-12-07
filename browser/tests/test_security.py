@@ -50,7 +50,7 @@ class PrivacyTest(unittest.TestCase):
         from main import Browser
         b=Browser();v=b.current();v._dirty=True
         from ui import NovaMessage
-        with patch.object(NovaMessage,'question',return_value=NovaMessage.StandardButton.No):self.assertFalse(b.confirm_close(v))
+        with patch.object(NovaMessage,'question',side_effect=AssertionError('Unsent-text prompt')):self.assertTrue(b.confirm_close(v))
         v._dirty=False;b.grants[('https://example.test','AudioCapture')]=(time.monotonic()-1,v)
         with patch.object(b,'revoke_site') as revoke:b.expire_permissions();revoke.assert_called_once_with(v)
         b.close()
