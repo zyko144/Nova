@@ -14,6 +14,8 @@
 - Logos réels des sites sur les tuiles d’accueil ajoutées (récupérés sur le site lui-même, sans service tiers).
 - Barre de chargement fine dans l’onglet, cadenas cliquable à gauche de la barre d’adresse, raccourcis clavier dans les infobulles (Ctrl+J téléchargements, Alt+F menu), fermeture d’onglet animée, onglets compacts automatiques sur petite fenêtre.
 - Liens vers des applications (claude://, mailto:, discord://…) proposés à l’ouverture au lieu d’être ignorés ; fenêtres de connexion (OAuth) ouvertes même après un chargement ; cadres blob:/data: autorisés.
+- Mode optimisé (Performances) : animations coupées, onglets endormis plus vite, cache réduit, mémoire limitée au prochain démarrage.
+- Par défaut, les onglets inactifs sont gelés puis libérés de la mémoire (délai réglable, jamais pour un onglet qui joue du son, partage la caméra ou est dans Yoru) ; onglets endormis grisés. Animations de Yoru arrêtées quand le panneau est caché.
 - Tout respecte le réglage « Animations discrètes » et celui de Windows. Navigation privée en gris.
 
 ## 4.4.1 — Écran d’import natif

@@ -125,9 +125,10 @@ class NovaWebView(QWebEngineView):
 
 from features import Features
 from omnibox import Omnibox
+from performance import Performance,startup_flags
 from security import upgrade_http,suspicious
 
-class Browser(Omnibox,Features,QMainWindow):
+class Browser(Omnibox,Performance,Features,QMainWindow):
     searchStatus=Signal(str)
     preferenceChanged=Signal(str,object)
     def __init__(self,private=False,isolated=False):
@@ -262,6 +263,7 @@ class Browser(Omnibox,Features,QMainWindow):
         self._session_timer=QTimer(self);self._session_timer.setSingleShot(True);self._session_timer.setInterval(600);self._session_timer.timeout.connect(self.save_session)
         self.previous_session=self.data.get('session',{});self._session_ready=False
         self.setup_feature_ui()
+        self.init_performance()
         QTimer.singleShot(0,self.start_session)
     def save(self):
         self._save_timer.stop()
@@ -294,6 +296,8 @@ class Browser(Omnibox,Features,QMainWindow):
         if selected is not None:self.tabs.setCurrentWidget(selected)
         self.tabs.blockSignals(False);self.tab_changed()
     def tab_changed(self,*args):
+        if hasattr(self,'mark_active'):
+            self.mark_active(getattr(self,'_active_view',None));self.mark_active(self.current())
         current=self.current();previous=self._active_view
         if previous is not current:
             if getattr(self,'_video_fullscreen_active',False):self.exit_video_fullscreen(previous)
@@ -808,6 +812,7 @@ class Browser(Omnibox,Features,QMainWindow):
         settings.setAttribute(QWebEngineSettings.WebAttribute.JavascriptCanPaste, False)
         settings.setAttribute(QWebEngineSettings.WebAttribute.WebRTCPublicInterfacesOnly,self.data['preferences'].get('webrtc_public',True))
         settings.setAttribute(QWebEngineSettings.WebAttribute.FullScreenSupportEnabled, True)
+        settings.setAttribute(QWebEngineSettings.WebAttribute.DnsPrefetchEnabled, True)
         page.fullScreenRequested.connect(lambda request:(request.accept(),self.fullscreen(request.toggleOn(),view)) if view is self.current() else request.reject())
         page.permissionRequested.connect(lambda permission:self.ask_permission(view,permission.origin().toString(),permission.permissionType().name,lambda yes:permission.grant() if yes else permission.deny()))
         page.newWindowRequested.connect(lambda request:self.popup_request(view,request))
@@ -1105,6 +1110,7 @@ def apply_saved_scale():
 
 if __name__=='__main__':
     apply_saved_scale()
+    startup_flags()
     yoru_preview='--yoru-preview' in sys.argv or (getattr(sys,'frozen',False) and Path(sys.executable).stem=='NovaYoru')
     app=QApplication(sys.argv); app.setApplicationName('NovaBrowserSmoke-'+uuid.uuid4().hex if '--smoke-test' in sys.argv else 'NovaYoruPreview' if yoru_preview else 'NovaBrowser'); app.setOrganizationName('NovaBrowser')
     external_url=next((value for value in sys.argv[1:] if QUrl(value).scheme() in ('http','https') and QUrl(value).host()),'')

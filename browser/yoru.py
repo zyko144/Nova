@@ -67,7 +67,14 @@ class GlassPanel(QWidget):
 
 class SweepButton(QPushButton):
     def __init__(self,text):
-        super().__init__(text);self.setMinimumHeight(46);self.animation=QTimer(self);self.animation.setInterval(40);self.animation.timeout.connect(self.update);self.animation.start()
+        super().__init__(text);self.setMinimumHeight(46);self.animation=QTimer(self);self.animation.setInterval(40);self.animation.timeout.connect(self.update)
+    def showEvent(self,event):
+        # Only animate while visible and when animations are allowed (no idle CPU use).
+        from glow import animated,find_browser
+        if animated(find_browser(self)):self.animation.start()
+        super().showEvent(event)
+    def hideEvent(self,event):
+        self.animation.stop();super().hideEvent(event)
     def paintEvent(self,event):
         painter=QPainter(self);painter.setRenderHint(QPainter.RenderHint.Antialiasing);path=QPainterPath();path.addRoundedRect(self.rect().adjusted(1,1,-1,-1),13,13);painter.setClipPath(path);painter.fillRect(self.rect(),QColor('#08080b'))
         phase=(1-math.cos(time.monotonic()*math.pi/3))/2;x=-self.width()+phase*self.width()*3;gradient=QLinearGradient(x,0,x+self.width(),self.height());gradient.setColorAt(0,QColor(255,35,70,0));gradient.setColorAt(.5,QColor(255,35,70,int(65*math.sin(math.pi*phase)**2)));gradient.setColorAt(1,QColor(255,35,70,0));painter.fillRect(self.rect(),gradient);painter.setClipping(False);painter.setPen(QColor('#ff667f' if self.property('attention') else '#67303f'));painter.drawPath(path);painter.setPen(QColor('#fff5f8'));font=self.font();font.setBold(True);painter.setFont(font);painter.drawText(self.rect(),Qt.AlignmentFlag.AlignCenter,self.text());painter.end()

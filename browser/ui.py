@@ -149,6 +149,7 @@ class NovaTabBar(QTabBar):
         painter.setFont(QFont('Segoe UI',10))
         for i in range(self.count()):
             rect=self.tabRect(i);selected=i==self.currentIndex()
+            painter.setOpacity(.5 if (self.tabData(i) is not None and getattr(self.tabData(i),'_nova_slept',False) and not selected) else 1.0)
             view=self.tabData(i);state=''
             if view is not None:
                 if getattr(view,'_muted',False):state='×♪'
