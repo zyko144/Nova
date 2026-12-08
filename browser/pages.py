@@ -3,6 +3,7 @@ from datetime import datetime
 from PySide6.QtCore import Qt,QUrl,QByteArray,Signal,QTimer,QObject,QSize,QRectF,QBuffer,QIODevice
 from PySide6.QtGui import QPainter,QColor,QFont,QPixmap,QImageReader,QPainterPath
 from PySide6.QtNetwork import QNetworkAccessManager,QNetworkRequest
+from ui import ink
 from PySide6.QtWidgets import (QWidget,QFrame,QLabel,QPushButton,QLineEdit,QVBoxLayout,QHBoxLayout,
     QGridLayout,QListWidget,QListWidgetItem,QStackedWidget,QScrollArea,QCheckBox,QComboBox)
 from ui import generated_icon,ASSETS,NovaMessage
@@ -45,10 +46,10 @@ def section(layout,title,description=''):
 
 def preference_row(layout,title,description,control):
     control.setAccessibleName(title);control.setAccessibleDescription(description)
-    row=QWidget();row.setObjectName('preferenceRow');h=QHBoxLayout(row);h.setContentsMargins(20,15,20,15);h.setSpacing(22);labels=QVBoxLayout();labels.setSpacing(4);name=text(title);name.setObjectName('rowName');name.setStyleSheet('color:#f1ebfa;font-size:15px;font-weight:500');labels.addWidget(name)
+    row=QWidget();row.setObjectName('preferenceRow');h=QHBoxLayout(row);h.setContentsMargins(20,12,20,12);h.setSpacing(22);labels=QVBoxLayout();labels.setSpacing(4);name=text(title);name.setObjectName('rowName');name.setStyleSheet('color:#f1ebfa;font-size:15px;font-weight:500');labels.addWidget(name)
     if description:
         hint=text(description);hint.setObjectName('rowHint');hint.setStyleSheet('color:#a79cb8;font-size:13px');labels.addWidget(hint)
-    h.addLayout(labels,1);h.addWidget(control,0,Qt.AlignmentFlag.AlignVCenter);layout.addWidget(row);return row
+    row.setMinimumHeight(56);h.addLayout(labels,1);h.addWidget(control,0,Qt.AlignmentFlag.AlignVCenter|Qt.AlignmentFlag.AlignRight);layout.addWidget(row);return row
 
 def connect_owned(signal,callback,owner):
     connection=signal.connect(callback)
@@ -72,6 +73,9 @@ def bind_preference(browser,control,key,default=False,callback=None):
             allowed=not browser.private and browser.text_services_allowed();control.setEnabled(allowed);control.setToolTip('Toujours désactivé en navigation privée.' if browser.private else 'Désactivé par le réglage général de confidentialité.' if not allowed else '')
         connect_owned(browser.preferenceChanged,lambda name,value:available() if name=='text_services' else None,control);available()
     return control
+
+# Point 20: one soft colour per settings section (kept readable in light theme).
+SECTION_COLORS={'palette':'#d6a6ff','tabs':'#9fb4ff','shield':'#7fe0b5','download':'#7fd3ff','extensions':'#ffb38a','search':'#c7b8ff','performance':'#ffd36e','profile':'#ff9ec7','info':'#b6c2d6','key':'#ffc980'}
 
 class InternalPage(QWidget):
     def __init__(self,path,title,browser):
@@ -106,24 +110,21 @@ class Toggle(QCheckBox):
         from PySide6.QtCore import QPointF
         from PySide6.QtGui import QLinearGradient,QPen
         browser=find_browser(self);private=getattr(browser,'private',False) or getattr(self.window(),'private',False)
-        color=QColor('#b8b8bd') if private else accent(browser)
+        color=ink(browser,'#b8b8bd') if private else accent(browser)
         painter=QPainter(self);painter.setOpacity(1 if self.isEnabled() else .4);painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         if self.text():
-            font=QFont('Segoe UI');font.setPixelSize(15);painter.setFont(font);painter.setPen(QColor('#e9e2f4'))
+            font=QFont('Segoe UI');font.setPixelSize(15);painter.setFont(font);painter.setPen(ink(browser,'#e9e2f4'))
             painter.drawText(self.rect().adjusted(0,0,-64,0),Qt.AlignmentFlag.AlignVCenter|Qt.AlignmentFlag.AlignLeft,self.text())
         w,h=44.0,24.0;x=self.width()-w-2;y=(self.height()-h)/2;p=self._pos
         track=QRectF(x,y,w,h)
-        off=QColor('#2c2738' if not private else '#3a3a40')
+        off=ink(browser,'#2c2738' if not private else '#3a3a40')
         on=QLinearGradient(track.topLeft(),track.topRight());on.setColorAt(0,color);on.setColorAt(1,lighter(color,135))
         painter.setPen(Qt.PenStyle.NoPen);painter.setBrush(off);painter.drawRoundedRect(track,h/2,h/2)
         if p>0:
             painter.setOpacity((1 if self.isEnabled() else .4)*p);painter.setBrush(on);painter.drawRoundedRect(track,h/2,h/2)
             painter.setOpacity(1 if self.isEnabled() else .4)
-            if not private:
-                painter.setPen(QPen(tint(color,int(70*p)),3));painter.setBrush(Qt.BrushStyle.NoBrush);painter.drawRoundedRect(track.adjusted(-1,-1,1,1),h/2+1,h/2+1);painter.setPen(Qt.PenStyle.NoPen)
         knob=QPointF(x+12+(w-24)*p,y+h/2)
-        if p>.5 and not private:blob(painter,knob,14,color,90)
-        painter.setBrush(QColor('#ffffff') if p>.5 else QColor('#bdb6cb'));painter.drawEllipse(knob,8.5,8.5)
+        painter.setBrush(QColor('#ffffff') if p>.5 else ink(browser,'#bdb6cb'));painter.drawEllipse(knob,8.5,8.5)
         if self.hasFocus():
             painter.setPen(QPen(tint(lighter(color,150),160),1.2));painter.setBrush(Qt.BrushStyle.NoBrush);painter.drawRoundedRect(track.adjusted(-3,-3,3,3),h/2+3,h/2+3)
     def hitButton(self,pos):return self.rect().contains(pos)
@@ -312,12 +313,12 @@ class SettingsPage(InternalPage):
         from glow import GlowNavDelegate
         private=getattr(browser,'private',False)
         for name,ico in self.sections:
-            item=QListWidgetItem(menu_icon(ico,22,'#cfcfd4' if private else '#cdb4f6'),'Compte Google' if name=='Compte et synchronisation' else name);item.setToolTip(name);item.setSizeHint(QSize(240,GlowNavDelegate.ROW));self.nav.addItem(item)
+            item=QListWidgetItem(menu_icon(ico,22,'#cfcfd4' if private else ink(browser,SECTION_COLORS.get(ico,'#cdb4f6')).name()),'Compte Google' if name=='Compte et synchronisation' else name);item.setData(Qt.ItemDataRole.UserRole,ico);item.setToolTip(name);item.setSizeHint(QSize(240,GlowNavDelegate.ROW));self.nav.addItem(item)
         self.nav.item(3).setHidden(True)
         self.nav.setStyleSheet('QListWidget{padding:0;margin:0;border:0;background:transparent;outline:0}QListWidget::item{margin:0;padding:0;border:0;background:transparent}')
         self.nav_delegate=GlowNavDelegate(self.nav,browser);self.nav.setItemDelegate(self.nav_delegate)
         side.addWidget(self.nav,1);footer=text('Nova '+VERSION,'sideFooter');footer.setContentsMargins(22,10,18,0);side.addWidget(footer);root.addWidget(sidebar)
-        content=QWidget();self.content=content;content.setFixedWidth(min(1060,max(0,browser.width()-270)));col=QVBoxLayout(content);col.setContentsMargins(40,28,36,25);col.setSpacing(22)
+        content=QWidget();self.content=content;content.setFixedWidth(min(980,max(0,browser.width()-270)));col=QVBoxLayout(content);col.setContentsMargins(40,32,40,24);col.setSpacing(24)
         from glow import GlowTitle
         header=QHBoxLayout();titles=QVBoxLayout();titles.setSpacing(2);titleLabel=GlowTitle('Paramètres',browser,32);titleLabel.setMinimumWidth(260);titles.addWidget(titleLabel);subtitle=text('Personnalisez votre navigateur.','pageSubtitle');titles.addWidget(subtitle);header.addLayout(titles);header.addStretch()
         search=QLineEdit();search.setObjectName('settingsSearch');search.setPlaceholderText('Rechercher un réglage…');search.setMaximumWidth(320);search.setMinimumWidth(180);search.setFixedHeight(42)
@@ -327,15 +328,25 @@ class SettingsPage(InternalPage):
         from motion import SectionFade
         self.section_fade=SectionFade(self.stack)
         for index,(name,_) in enumerate(self.sections):
-            scroll=QScrollArea();scroll.setWidgetResizable(True);body=QWidget();body.setObjectName('settingsBody');body.setStyleSheet('QWidget#settingsBody{background:transparent}');layout=QVBoxLayout(body);layout.setContentsMargins(0,0,4,0);layout.setSpacing(16 if index==2 else 22)
+            scroll=QScrollArea();scroll.setWidgetResizable(True);body=QWidget();body.setObjectName('settingsBody');body.setStyleSheet('QWidget#settingsBody{background:transparent}');layout=QVBoxLayout(body);layout.setContentsMargins(0,0,8,8);layout.setSpacing(16 if index==2 else 24)
             self.build_section(index,layout);layout.addStretch();scroll.setWidget(body);self.stack.addWidget(scroll)
-        from glow import CardGlow
+        from glow import CardGlow,PageLight,soft_halo
         for frame in self.findChildren(QFrame):
             if frame.objectName() in ('card','settingGroup'):CardGlow(frame,browser)
+        for button in self.findChildren(QPushButton):
+            if button.objectName()=='primary':soft_halo(button,browser,90,20,3)
+        for area in self.findChildren(QScrollArea):
+            area.viewport().setAutoFillBackground(False);area.setStyleSheet('QScrollArea{background:transparent;border:0}')
+        self.page_light=PageLight(content,browser)
         self.nav.currentRowChanged.connect(lambda i:(titleLabel.setText(self.sections[i][0]),titleLabel.updateGeometry()) if 0<=i<len(self.sections) else None)
         self.nav.currentRowChanged.connect(self.stack.setCurrentIndex);self.nav.setCurrentRow(0)
         self.stack.currentChanged.connect(self.animate_section)
         search.textChanged.connect(lambda value:self.filter(value))
+    def refresh_icons(self):
+        from menus import menu_icon
+        for i in range(self.nav.count()):
+            item=self.nav.item(i);ico=item.data(Qt.ItemDataRole.UserRole)
+            if ico and not self.browser.private:item.setIcon(menu_icon(ico,22,ink(self.browser,SECTION_COLORS.get(ico,'#cdb4f6')).name()))
     def animate_section(self,*_):
         from motion import enabled
         if self.isVisible() and enabled(self.browser):self.section_fade.play()
@@ -343,14 +354,21 @@ class SettingsPage(InternalPage):
         super().showEvent(event)
         self.animate_section()
     def filter(self,value):
-        first=None
+        """Filter sections by name and individual settings rows by their text."""
+        query=value.casefold().strip();first=None
         for i,(name,_) in enumerate(self.sections):
-            matches=value.casefold() in name.casefold();self.nav.item(i).setHidden(not matches)
+            if i==3:continue
+            page=self.stack.widget(i);rows=page.findChildren(QWidget,'preferenceRow');hits=0
+            for row in rows:
+                texts=' '.join(label.text() for label in row.findChildren(QLabel)).casefold()
+                show=not query or query in texts or query in name.casefold();row.setVisible(show);hits+=show
+            matches=not query or query in name.casefold() or hits>0
+            self.nav.item(i).setHidden(not matches)
             if matches and first is None:first=i
-        if first is not None:self.nav.setCurrentRow(first)
+        if first is not None and (self.nav.currentRow()<0 or self.nav.item(self.nav.currentRow()).isHidden()):self.nav.setCurrentRow(first)
     def resizeEvent(self,event):
         super().resizeEvent(event)
-        if hasattr(self,'content'):self.content.setFixedWidth(min(1060,max(0,self.width()-270)))
+        if hasattr(self,'content'):self.content.setFixedWidth(min(980,max(0,self.width()-270)))
         if hasattr(self,'appearance_preview'):self.appearance_preview.setVisible(self.width()>=1050)
     def toggle(self,layout,label,key,default=False,callback=None):
         button=Toggle(label);button.setFixedHeight(33);layout.addWidget(button);return bind_preference(self.browser,button,key,default,callback)
@@ -363,13 +381,28 @@ class SettingsPage(InternalPage):
             if not pixmap.isNull():preview.setPixmap(pixmap.scaled(290,155,Qt.AspectRatioMode.KeepAspectRatio,Qt.TransformationMode.SmoothTransformation))
             preview.setStyleSheet('background:#050308;border:1px solid #442060;border-radius:12px');appearance.addWidget(preview)
             controls=QVBoxLayout();controls.addWidget(text('Thème'));row=QHBoxLayout()
-            for key,name in [('violet','Sombre violet'),('black','Noir profond')]:
-                button=QPushButton(name);button.setObjectName('theme');button.setFixedSize(145,58);button.setCheckable(True);button.setAutoExclusive(True);button.setChecked(b.data.get('preferences',{}).get('theme','violet')==key);button.clicked.connect(lambda checked=False,t=key:b.set_theme(t));row.addWidget(button)
+            for key,name in [('violet','Sombre'),('black','Noir profond'),('light','Clair')]:
+                button=QPushButton(name);button.setObjectName('theme');button.setFixedSize(128,54);button.setCheckable(True);button.setAutoExclusive(True);button.setChecked(b.data.get('preferences',{}).get('theme','violet')==key);button.clicked.connect(lambda checked=False,t=key:b.set_theme(t));row.addWidget(button)
             row.addStretch();controls.addLayout(row);controls.addWidget(text('Couleur d’accent'))
-            colors=QHBoxLayout()
+            colors=QHBoxLayout();colors.setSpacing(12);swatches=[]
+            def paint_swatches():
+                current=str(b.data['preferences'].get('accent','#9338ff')).lower()
+                for value,button in swatches:button.setStyleSheet(f'QPushButton{{background:{value};border-radius:16px;border:{"3px solid #ffffff" if value==current else "2px solid #281d38"};padding:0}}QPushButton:hover{{border:2px solid #d9c8ff}}')
+            def choose(value):b.set_accent(value);paint_swatches()
             for color in ['#9338ff','#5264ff','#11b3ec','#e535a4','#f04469','#f29932','#20bd86']:
-                btn=QPushButton();btn.setFixedSize(30,30);btn.setStyleSheet(f'background:{color};border-radius:15px;border:2px solid #281d38');btn.clicked.connect(lambda checked=False,v=color:b.set_accent(v));colors.addWidget(btn)
+                btn=QPushButton();btn.setFixedSize(32,32);btn.setProperty('nova_fixed_colors',True);btn.setCursor(Qt.CursorShape.PointingHandCursor);btn.setToolTip(color);btn.clicked.connect(lambda checked=False,v=color:choose(v));colors.addWidget(btn);swatches.append((color,btn))
+            paint_swatches()
             colors.addStretch();controls.addLayout(colors);appearance.addLayout(controls,1);c.addLayout(appearance)
+            wallpaper=Toggle();bind_preference(b,wallpaper,'dynamic_wallpaper',True,lambda *_:b.refresh_home_tabs())
+            preference_row(c,'Lumière d’accueil selon l’heure','Teinte matin, journée, soirée et nuit sur la page d’accueil.',wallpaper)
+            scale=QComboBox();scale.setFixedWidth(150)
+            for value in (90,100,110,125,150):scale.addItem(f'{value} %',value)
+            scale.setCurrentIndex(max(0,scale.findData(int(b.data['preferences'].get('ui_scale',100)))))
+            def scale_changed(index):
+                b.data['preferences']['ui_scale']=scale.itemData(index);b.save()
+                b.updater.notify('Taille d’interface','Appliquée au prochain démarrage de Nova.',symbol='display')
+            scale.currentIndexChanged.connect(scale_changed)
+            preference_row(c,'Taille de l’interface','Agrandit ou réduit tout Nova. Appliquée au prochain démarrage.',scale)
             self.toggle(c,'Animations discrètes','animations',True)
             self.toggle(c,'Son discret des notifications','notification_sounds',True)
             frame,c=card('Onglets','Gérez votre espace de travail.');layout.addWidget(frame)
@@ -381,6 +414,12 @@ class SettingsPage(InternalPage):
             frame,c=card('Onglets');layout.addWidget(frame)
             self.toggle(c,'Afficher les icônes des onglets','tab_icons',True,b.update_tab_style)
             self.toggle(c,'Onglets compacts','compact_tabs',False,b.update_tab_style)
+            vertical=Toggle();bind_preference(b,vertical,'vertical_tabs',False,b.set_vertical_tabs)
+            preference_row(c,'Onglets verticaux','Liste des onglets sur le côté gauche, comme Edge.',vertical)
+            if not b.private:
+                bookmarks=Toggle();bind_preference(b,bookmarks,'bookmarks_bar',False,lambda on:(b.build_bookmarks_bar() if on else (b.bookmarks_bar.hide() if b.bookmarks_bar else None)))
+                preference_row(c,'Barre de favoris','Vos favoris sous la barre d’adresse (Ctrl+Maj+B).',bookmarks)
+            c.addWidget(text('Clic droit sur un onglet : dupliquer, grouper, copier en Markdown, fermer les autres. Ctrl+Maj+T rouvre le dernier onglet fermé, Ctrl+K ouvre la palette de commandes.'))
             action(c,'Ouvrir un nouvel onglet',b.new_tab)
             action(c,'Mettre en veille les onglets classiques inactifs',b.sleep_tabs)
         elif index==2:
@@ -401,7 +440,47 @@ class SettingsPage(InternalPage):
             controls=QPushButton('Ouvrir');controls.clicked.connect(b.site_panel);preference_row(rows,'Protection du site','Autorisations temporaires, données et activité.',controls)
             clear=QPushButton('Effacer…');clear.clicked.connect(b.clear);preference_row(rows,'Historique et cache','Les cookies de connexion sont conservés.',clear)
             cookies=QPushButton('Gérer…');cookies.clicked.connect(b.clear_cookies);preference_row(rows,'Cookies et connexions','Efface les cookies du profil classique avec votre accord.',cookies)
+            def forget_apps():
+                b.data['external_protocols']=[];b.save();b.updater.notify('Applications oubliées','Nova redemandera avant d’ouvrir une application depuis un site.',symbol='link')
+            apps=QPushButton('Oublier');apps.clicked.connect(forget_apps);preference_row(rows,'Liens vers des applications','Sites autorisés à ouvrir Claude, Discord, la messagerie… sans confirmation.',apps)
             self.toggle(layout,'Limiter les adresses réseau exposées par WebRTC','webrtc_public',True,b.apply_web_preferences)
+            offer=Toggle();bind_preference(b,offer,'offer_translation',True)
+            preference_row(rows,'Proposer de traduire les pages étrangères','Une notification propose la traduction en français (Google Traduction).',offer)
+            rows=section(layout,'Connexion et réseau')
+            https=Toggle();bind_preference(b,https,'https_only',True)
+            preference_row(rows,'HTTPS uniquement','Passe chaque site en connexion chiffrée. Si un site ne la propose pas, Nova vous laisse choisir de continuer en HTTP.',https)
+            def manage_http():
+                from ui import NovaDialog
+                d=NovaDialog(b,'Sites autorisés en HTTP','Ces sites s’ouvrent sans chiffrement.',symbol='info')
+                hosts=sorted(b.http_exceptions)
+                if not hosts:d.body.addWidget(QLabel('Aucune exception.'))
+                for host in hosts:
+                    line=QHBoxLayout();line.addWidget(QLabel(host));line.addStretch();remove=QPushButton('Retirer')
+                    def drop(checked=False,h=host,button=remove):
+                        b.http_exceptions.discard(h);b.data['http_exceptions']=sorted(b.http_exceptions);b.save();button.setEnabled(False);button.setText('Retiré')
+                    remove.clicked.connect(drop);line.addWidget(remove);d.body.addLayout(line)
+                d.buttons('Fermer','Annuler');d.exec()
+            exceptions=QPushButton('Gérer');exceptions.clicked.connect(manage_http)
+            preference_row(rows,'Exceptions HTTP','Sites que vous avez choisi d’ouvrir sans chiffrement.',exceptions)
+            proxy_mode=QComboBox();proxy_mode.setFixedWidth(190)
+            for key,label in [('system','Proxy du système'),('none','Aucun proxy'),('manual','Proxy manuel'),('tor','Tor (logiciel Tor lancé)')]:proxy_mode.addItem(label,key)
+            proxy_mode.setCurrentIndex(max(0,proxy_mode.findData(b.data['preferences'].get('proxy_mode','system'))))
+            proxy_field=QLineEdit(b.data['preferences'].get('proxy',''));proxy_field.setPlaceholderText('socks5://hôte:port ou http://hôte:port');proxy_field.setFixedWidth(260)
+            proxy_field.setVisible(proxy_mode.currentData()=='manual')
+            def proxy_changed(*_):
+                import re
+                b.data['preferences']['proxy_mode']=proxy_mode.currentData();proxy_field.setVisible(proxy_mode.currentData()=='manual')
+                value=proxy_field.text().strip()
+                if not value or re.fullmatch(r'(http|https|socks4|socks5)://[A-Za-z0-9.\-]{1,253}:\d{1,5}',value):b.data['preferences']['proxy']=value
+                b.save();b.updater.notify('Réseau','Le proxy sera appliqué au prochain démarrage de Nova.',symbol='shield')
+            proxy_mode.currentIndexChanged.connect(proxy_changed);proxy_field.editingFinished.connect(proxy_changed)
+            proxy_box=QWidget();proxy_line=QHBoxLayout(proxy_box);proxy_line.setContentsMargins(0,0,0,0);proxy_line.addWidget(proxy_field);proxy_line.addWidget(proxy_mode)
+            preference_row(rows,'Proxy','Pour Tor, lancez d’abord le logiciel Tor (port 9050). Appliqué au prochain démarrage.',proxy_box)
+            if not b.private:
+                from protection_extra import week_key
+                week=b.data.get('privacy_stats',{}).get(week_key(),{})
+                frame,c=card('Cette semaine',f"{week.get('blocked',0)} pubs et traqueurs bloqués · {week.get('https',0)} pages passées en HTTPS");layout.addWidget(frame)
+                c.addWidget(text('Un bilan est affiché chaque lundi. Les chiffres restent sur cet ordinateur.'))
         elif index==3:
             frame,c=card('VPN','VPN non configuré');layout.addWidget(frame)
             iconlabel=QLabel();iconlabel.setPixmap(generated_icon('vpn',72).pixmap(72,72));c.addWidget(iconlabel)
@@ -414,7 +493,19 @@ class SettingsPage(InternalPage):
             frame,c=card('Extensions et publicités','uBlock Origin Lite est intégré au moteur vidéo compatible.');layout.addWidget(frame)
             self.toggle(c,'Activer le bloqueur de publicités','adblock',True,b.set_adblock)
             action(c,'Ouvrir le bloqueur et ses réglages',b.open_blocker_settings)
-            c.addWidget(text('Le filtrage est appliqué aux sites ouverts en mode compatible. Les publicités intégrées à certaines vidéos peuvent évoluer.'))
+            c.addWidget(text('Moteur classique : pubs et traqueurs connus bloqués par Nova (compteur dans le cadenas). Moteur compatible : uBlock Origin Lite.'))
+            if not b.private:
+                frame,c=card('Extensions Nova','Vos propres scripts .js, exécutés sur les sites choisis (@match). Uniquement depuis votre dossier.');layout.addWidget(frame)
+                for ext in b.nova_extensions():
+                    switch=Toggle();switch.setChecked(ext['enabled'])
+                    def changed(on,name=ext['file']):
+                        disabled=set(b.data.get('disabled_extensions',[]))
+                        (disabled.discard if on else disabled.add)(name);b.data['disabled_extensions']=sorted(disabled);b.save();b.load_nova_extensions()
+                    switch.toggled.connect(changed)
+                    preference_row(c,ext['name'],', '.join(ext['matches']) or 'Tous les sites',switch)
+                if not b.nova_extensions():c.addWidget(text('Aucune extension. Déposez un fichier .js dans le dossier puis rechargez.'))
+                row=QHBoxLayout();folder=QPushButton('Ouvrir le dossier');folder.clicked.connect(b.open_extensions_folder);row.addWidget(folder)
+                reload=QPushButton('Recharger');reload.clicked.connect(lambda:(b.load_nova_extensions(),b.updater.notify('Extensions Nova','Rechargées. Actualisez les pages concernées.',symbol='extensions')));row.addWidget(reload);row.addStretch();c.addLayout(row)
         elif index==6:
             ai_frame,ai_layout=card('Suggestions de recherche','Complétions et corrections avec le service Nova.');layout.addWidget(ai_frame)
             self.toggle(ai_layout,'Suggestions en ligne','ai_suggestions',True,b.set_online_suggestions)
@@ -429,6 +520,15 @@ class SettingsPage(InternalPage):
             c.addWidget(text('L’exploration se fait en arrière-plan, sur le site demandé uniquement, avec respect des exclusions robots.txt.'))
         elif index==7:
             frame,c=card('Optimiser le navigateur','Allégez les onglets et l’espace occupé, sans supprimer vos comptes.');layout.addWidget(frame)
+            opti=Toggle();bind_preference(b,opti,'optimized_mode',False,b.apply_optimized_mode)
+            preference_row(c,'Mode optimisé','Coupe les animations, endort plus vite les onglets, réduit le cache et la mémoire (processus limités au prochain démarrage).',opti)
+            from performance import SLEEP_CHOICES
+            sleep=QComboBox();sleep.setFixedWidth(150)
+            for minutes,label in SLEEP_CHOICES:sleep.addItem(label,minutes)
+            sleep.setCurrentIndex(max(0,sleep.findData(int(b.data['preferences'].get('tab_sleep_minutes',15)))))
+            def sleep_changed(index):b.data['preferences']['tab_sleep_minutes']=sleep.itemData(index);b.save()
+            sleep.currentIndexChanged.connect(sleep_changed)
+            preference_row(c,'Endormir les onglets inactifs après','Les onglets en arrière-plan sont gelés puis libérés de la mémoire ; ils se rechargent quand vous y revenez. Jamais pour un onglet qui joue du son, partage la caméra ou est dans Yoru.',sleep)
             self.toggle(c,'Mettre en pause les onglets en arrière-plan','pause_background_tabs',True,b.set_background_pause)
             c.addWidget(text('Les vidéos et l’audio sont mis en pause dès que vous quittez un onglet. Au retour, seule une lecture interrompue par Nova reprend. Désactivez cette option pour écouter un live en arrière-plan.'))
             action(c,'Voir l’activité et la mémoire des onglets',b.resource_panel)
@@ -441,6 +541,37 @@ class SettingsPage(InternalPage):
             frame,start=card('Démarrage');layout.addWidget(frame)
             self.toggle(start,'Lancer Nova à l’ouverture de Windows','start_with_windows',True,set_startup)
             self.toggle(start,'Ouvrir en plein écran (F11 pour quitter)','start_fullscreen',True)
+            if not b.private:
+                frame,pc=card('Couleur du profil','Repérez d’un coup d’œil le profil actif (point à côté du logo).');layout.addWidget(frame)
+                line=QHBoxLayout();line.setSpacing(10)
+                for color in ['','#a66bff','#4f9dff','#2fc4a0','#ff8a4c','#ff5c8a','#e8c547']:
+                    swatch=QPushButton('∅' if not color else '');swatch.setFixedSize(30,30);swatch.setProperty('nova_fixed_colors',True);swatch.setCursor(Qt.CursorShape.PointingHandCursor)
+                    swatch.setStyleSheet(f'QPushButton{{background:{color or "transparent"};border-radius:15px;border:2px solid #3a2a52;color:#aaa}}');swatch.setToolTip('Aucune' if not color else color)
+                    swatch.clicked.connect(lambda checked=False,v=color:b.set_profile_color(v));line.addWidget(swatch)
+                line.addStretch();pc.addLayout(line)
+            if not b.private:
+                from cloud import MOBILE_URL
+                frame,cc=card('Nova en ligne · téléphone','Envoyez des liens du téléphone vers ce PC, retrouvez vos onglets sur le téléphone, partagez votre page en direct.');layout.addWidget(frame)
+                state=text('Connecté : '+b.cloud_email if b.cloud_connected() else 'Non connecté.');cc.addWidget(state)
+                form=QWidget();rows=QVBoxLayout(form);rows.setContentsMargins(0,0,0,0);rows.setSpacing(8)
+                mail=QLineEdit(b.data.get('cloud_email',''));mail.setPlaceholderText('E-mail');secret=QLineEdit();secret.setPlaceholderText('Mot de passe (8 caractères min.)');secret.setEchoMode(QLineEdit.EchoMode.Password)
+                rows.addWidget(mail);rows.addWidget(secret);buttons=QHBoxLayout();login=QPushButton('Se connecter');login.setObjectName('primary');create=QPushButton('Créer un compte');buttons.addWidget(login);buttons.addWidget(create);buttons.addStretch();rows.addLayout(buttons)
+                cc.addWidget(form);form.setVisible(not b.cloud_connected())
+                logout=QPushButton('Se déconnecter');logout.setVisible(b.cloud_connected());cc.addWidget(logout,0,Qt.AlignmentFlag.AlignLeft)
+                def finished(ok,message):
+                    state.setText(message);form.setVisible(not ok);logout.setVisible(ok);secret.clear()
+                login.clicked.connect(lambda:b.cloud_sign_in(mail.text(),secret.text(),False,finished))
+                create.clicked.connect(lambda:b.cloud_sign_in(mail.text(),secret.text(),True,finished))
+                logout.clicked.connect(lambda:(b.cloud_sign_out(),state.setText('Non connecté.'),form.setVisible(True),logout.setVisible(False)))
+                name=QLineEdit(b.data['preferences'].get('cloud_device_name','PC Nova'));name.setFixedWidth(220)
+                name.editingFinished.connect(lambda:(b.data['preferences'].__setitem__('cloud_device_name',name.text().strip()[:60] or 'PC Nova'),b.save(),b.cloud_push_tabs()))
+                preference_row(cc,'Nom de ce PC','Affiché sur le téléphone.',name)
+                tabs_switch=Toggle();bind_preference(b,tabs_switch,'cloud_tabs',True,lambda *_:b.cloud_push_tabs())
+                preference_row(cc,'Montrer mes onglets sur le téléphone','Liste des pages web ouvertes (titre et adresse), mise à jour quelques secondes après chaque changement.',tabs_switch)
+                links_switch=Toggle();bind_preference(b,links_switch,'cloud_links',True,lambda on:b._cloud_poll.start() if on and b.cloud_connected() else b._cloud_poll.stop())
+                preference_row(cc,'Recevoir les liens du téléphone','Les liens envoyés depuis l’appli s’ouvrent ici dans un nouvel onglet.',links_switch)
+                app=QPushButton('Ouvrir l’appli mobile');app.clicked.connect(lambda:b.new_tab(QUrl(MOBILE_URL)))
+                preference_row(cc,'Appli mobile',MOBILE_URL+' · ouvrez-la sur le téléphone puis « Ajouter à l’écran d’accueil ».',app)
             action(layout,'Définir Nova comme navigateur par défaut',b.make_default)
             action(layout,"Importer mes données…",b.open_import)
             frame,c=card('Compte Google','Votre nom, votre photo et votre identité dans Nova.');layout.addWidget(frame);action(c,'Ouvrir mon compte',b.open_account,True);c.addWidget(text('Connexion Google uniquement pour le moment. La synchronisation cloud reste désactivée.'))
@@ -450,6 +581,12 @@ class SettingsPage(InternalPage):
             self.toggle(c,'Remplir les identifiants enregistrés sur le même site','autofill',True)
             self.toggle(c,'Retenir les adresses e-mail utilisées dans les formulaires','remember_emails',True)
             self.toggle(c,'Déverrouiller le remplissage avec Windows Hello','hello_vault',False)
+            lock=QComboBox();lock.setFixedWidth(150)
+            for minutes in (1,2,5,15,30):lock.addItem(f'{minutes} min',minutes)
+            lock.setCurrentIndex(max(0,lock.findData(int(b.data['preferences'].get('vault_lock_minutes',2)))))
+            lock.currentIndexChanged.connect(lambda i:(b.data['preferences'].__setitem__('vault_lock_minutes',lock.itemData(i)),b.save()))
+            preference_row(c,'Reverrouiller le coffre après','Après Windows Hello, le remplissage reste déverrouillé ce temps-là.',lock)
+            c.addWidget(text('Clic droit dans un champ de mot de passe : « Suggérer un mot de passe fort ». Le coffre signale les mots de passe réutilisés.'))
             action(c,'Gérer les identifiants',b.open_vault)
             c.addWidget(text('Nova demande votre accord avant chaque nouvel enregistrement de mot de passe. Le remplissage est limité au même site HTTPS. Le coffre n’est jamais envoyé à Nova Sync.'))
         else:
@@ -460,7 +597,13 @@ class SettingsPage(InternalPage):
             action(c,'Rechercher une mise à jour',lambda:b.updater.check(manual=True))
             action(c,'Voir la version disponible',lambda:b.updater.details())
             b.updater.statusChanged.connect(self.update_status.setText)
-            c.addWidget(text('Vérification au démarrage, au retour dans Nova et toutes les 5 minutes. Notification dès qu’une nouvelle version est détectée.'))
+            auto=Toggle();bind_preference(b,auto,'auto_update',True)
+            preference_row(c,'Mises à jour en arrière-plan','Télécharge et vérifie la signature en silence, puis installe à la fermeture de Nova.',auto)
+            c.addWidget(text('Vérification au démarrage, au retour dans Nova et toutes les 5 minutes.'))
+            if not b.private:
+                frame,c=card('Diagnostic','Gardé uniquement sur cet ordinateur.');layout.addWidget(frame)
+                log=QPushButton('Ouvrir');log.clicked.connect(b.show_error_log)
+                preference_row(c,'Journal d’erreurs','Erreurs de Nova, plantages d’onglets et pages qui refusent le moteur classique.',log)
 
 
 SETTINGS_STYLE="""QWidget#novaPage{background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #0c0913,stop:.6 #0a0810,stop:1 #100a1a)}QFrame#sidebar{background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #120c1e,stop:1 #0b0812);border-right:1px solid #24183a}QFrame#card{background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #171024,stop:1 #120d1c);border:1px solid #2c2042;border-radius:17px}QFrame#settingGroup{background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #161022,stop:1 #110c1b);border:1px solid #2c2042;border-radius:17px}QWidget#preferenceRow{background:transparent;border-bottom:1px solid #241b35}QWidget#preferenceRow:hover{background:rgba(150,90,230,16)}QLabel{color:#b9adcb;font-size:14px}QLabel#brand{color:#fbf6ff;font-size:19px;font-weight:600}QLabel#brandSub{color:#a28fc4;font-size:12px}QLabel#sideFooter{color:#7d7092;font-size:12px}QLabel#pageSubtitle{color:#a99dbd;font-size:15px}QLabel#cardTitle{color:#f6f0ff;font-size:19px;font-weight:600}QLabel#rowTitle{color:#f1ebfa;font-size:15px;font-weight:500}QLabel#rowHint{color:#a79cb8;font-size:13px}QLineEdit,QComboBox{background:#100b1a;color:#ece4f8;border:1px solid #33244a;border-radius:10px;padding:9px 12px;font-size:14px}QLineEdit:focus,QComboBox:focus{border-color:#9b6cf0}QLineEdit#settingsSearch{border-radius:21px;padding-left:8px;background:#130d20}QComboBox::drop-down{border:0;width:26px}QComboBox QAbstractItemView{background:#160f24;color:#eee;border:1px solid #3a2858;selection-background-color:#3d2463;outline:0}QPushButton{background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #2a1c3f,stop:1 #20152f);color:#efe7fa;border:1px solid #45306a;border-radius:10px;padding:9px 16px;font-size:13px}QPushButton:hover{background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #3a2658,stop:1 #2b1c42);border-color:#9b6cf0}QPushButton:pressed{background:#1b1229}QPushButton#primary{background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #7c3dff,stop:1 #a15cff);color:white;border:0;font-weight:600}QPushButton#primary:hover{background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #8d52ff,stop:1 #b679ff)}QPushButton#theme{font-size:14px;border-radius:14px}QPushButton#theme:checked{border:1px solid #a56dff;background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #3a1f63,stop:1 #1f1236)}QPushButton:disabled{color:#6c6478;background:#17121f;border-color:#2a2236}QScrollArea{background:transparent;border:0}QScrollBar:vertical{background:transparent;width:10px;margin:4px 2px}QScrollBar::handle:vertical{background:#3b2a55;border-radius:3px;min-height:40px}QScrollBar::handle:vertical:hover{background:#6a45a8}QScrollBar::add-line,QScrollBar::sub-line{height:0}QScrollBar::add-page,QScrollBar::sub-page{background:transparent}"""

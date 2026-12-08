@@ -28,7 +28,8 @@ def build_home(template,shortcuts,data):
     items=[{'title':n,'url':u,'index':i,'fallback':s} for i,(n,u,s) in enumerate(shortcuts[:-1]) if canonical_url(u) not in hidden]
     for entry in data.get('shortcuts',[]):
         items=[x for x in items if canonical_url(x['url'])!=canonical_url(entry['url'])]
-        items.append({'title':entry['title'],'url':entry['url'],'index':None,'fallback':''})
+        icon=str(entry.get('icon',''))
+        items.append({'title':entry['title'],'url':entry['url'],'index':None,'fallback':'','icon':icon if icon.startswith('data:image/png;base64,') and len(icon)<300000 and re.fullmatch(r'data:image/png;base64,[A-Za-z0-9+/=]+',icon) else ''})
     items=items[:8]+[{'title':'Ajouter','url':'https://nova.local/add','index':5,'fallback':shortcuts[-1][2]}]
     for item in items:
         if item['title']=='Google':item.update(title='Nova Search',url=data.get('nova_search_base','https://nova.local/') if data.get('preferences',{}).get('search_engine','Google')=='Nova Search' else 'https://www.google.com/',index=None)
@@ -39,12 +40,13 @@ def build_home(template,shortcuts,data):
             inner=LOGO
         elif brands and item['index'] is not None:
             i=item['index'];inner=f'<span class="brandSprite" style="background-position:{-(i%3)*44}px {-(i//3)*44}px"></span>'
+        elif item.get('icon'):inner=f'<img class="siteIcon" alt="" src="{item["icon"]}">'
         else:inner=f'<span class="customInitial">{escape(item["title"][:1].upper())}</span>'
         tiles.append(f'<a href="{escape(item["url"],quote=True)}"><div class="tile">{inner}</div>{escape(item["title"])}</a>')
     start=template.index('<div class="links">');end=template.index('</div></main>',start)
     result=template[:start]+'<div class="links">'+''.join(tiles)+template[end:]
     result=result.replace("default-src 'none';", "default-src 'none'; img-src data:;")
-    css=f'''.brandSprite{{display:block;width:44px;height:44px;background-image:url('{brands}');background-size:132px 88px;background-repeat:no-repeat}}.customInitial{{font-size:26px;color:#c7a0ff;font-weight:600}}.links{{justify-content:center;gap:32px;flex-wrap:wrap}}.tile{{width:90px;height:76px;border-radius:22px}}.tile svg{{width:34px;height:34px}}.links a{{font-size:14px}}'''
+    css=f'''.brandSprite{{display:block;width:44px;height:44px;background-image:url('{brands}');background-size:132px 88px;background-repeat:no-repeat}}.customInitial{{font-size:26px;color:#c7a0ff;font-weight:600}}.siteIcon{{width:36px;height:36px;border-radius:9px;object-fit:contain}}.links{{justify-content:center;gap:32px;flex-wrap:wrap}}.tile{{width:90px;height:76px;border-radius:22px}}.tile svg{{width:34px;height:34px}}.links a{{font-size:14px}}'''
     if controls:
         css+=f'''.novaControl{{display:inline-block;width:30px;height:30px;background-image:url('{controls}');background-size:120px 120px;background-repeat:no-repeat}}.settings svg{{display:none}}.settings:after{{content:'';width:30px;height:30px;background-image:url('{controls}');background-size:120px 120px;background-position:0 -60px}}.shield{{background:none;clip-path:none;width:30px;height:30px}}.shield:after{{content:'';width:30px;height:30px;display:block;background-image:url('{controls}');background-size:120px 120px;background-position:-30px -60px}}'''
         result=result.replace('<span class="shield">✓</span>','<span class="shield"></span>')
@@ -63,18 +65,21 @@ def build_home(template,shortcuts,data):
     result=decorate(result,data)
     css+=':root{color-scheme:dark}'
     glow=accent if re.fullmatch(r'#[0-9a-fA-F]{6}',str(accent)) else '#9338ff'
-    css+=(f'.backdrop:after{{content:"";position:absolute;inset:-20%;background:radial-gradient(40% 30% at 30% 60%,{glow}33,transparent 70%),radial-gradient(35% 25% at 70% 45%,{glow}26,transparent 70%);filter:blur(10px);pointer-events:none}}'
-          f'h1{{text-shadow:0 0 34px {glow}55}}'
-          f'form{{position:relative;transition:border-color .2s,box-shadow .25s}}form:focus-within{{border-color:{glow};box-shadow:0 0 0 1px {glow}88,0 0 38px {glow}55,inset 0 0 22px {glow}1f}}'
-          f'.tile{{position:relative;overflow:hidden;transition:border-color .18s,transform .18s,box-shadow .25s}}.tile:before{{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,{glow}40 50%,transparent 70%);transform:translateX(-120%)}}'
-          f'.links a:hover .tile{{box-shadow:0 8px 30px {glow}55,0 0 0 1px {glow}aa;transform:translateY(-4px)}}.links a:hover .tile:before{{transform:translateX(120%);transition:transform .7s ease}}'
-          f'.links a{{transition:color .2s}}.links a:hover{{color:#fff;text-shadow:0 0 14px {glow}}}')
+    css+=(f'.backdrop:after{{content:"";position:absolute;inset:-20%;background:radial-gradient(45% 35% at 50% 0%,{glow}26,transparent 70%);filter:blur(16px);pointer-events:none}}'
+          f'h1{{text-shadow:0 0 28px {glow}33}}'
+          f'form{{position:relative;transition:border-color .2s,box-shadow .25s}}form:focus-within{{border-color:{glow}cc;box-shadow:0 0 0 1px {glow}55,0 8px 30px {glow}33}}'
+          f'.tile{{position:relative;overflow:hidden;transition:border-color .18s,transform .18s,box-shadow .25s}}'
+          f'.links a:hover .tile{{box-shadow:0 8px 24px {glow}33;border-color:{glow}99;transform:translateY(-2px)}}'
+          f'.links a{{transition:color .2s}}.links a:hover{{color:#fff}}')
+    if prefs.get('dynamic_wallpaper',True):
+        # Idea 45: the home light follows the time of day.
+        import time as _t
+        hour=_t.localtime().tm_hour
+        tint='#ff7a59' if 6<=hour<11 else '#4cc9f0' if 11<=hour<17 else '#ff4d9d' if 17<=hour<21 else '#3a2bff'
+        css+=f'body:before{{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(60% 45% at 50% 105%,{tint}24,transparent 70%);z-index:0}}main{{z-index:1}}'
     if prefs.get('animations',True):
-        css+=('@keyframes novaAurora{0%{transform:translate3d(-6%,0,0) scale(1)}50%{transform:translate3d(6%,-3%,0) scale(1.08)}100%{transform:translate3d(-6%,0,0) scale(1)}}'
-              '@keyframes novaBreath{0%,100%{filter:drop-shadow(0 0 18px #7a14ff55)}50%{filter:drop-shadow(0 0 34px #a050ffaa)}}'
-              '@keyframes novaRise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}'
-              '.backdrop:after{animation:novaAurora 16s ease-in-out infinite}.logo{animation:novaBreath 5s ease-in-out infinite}'
-              'h1,p,form,.links{animation:novaRise .6s cubic-bezier(.2,.8,.2,1) both}p{animation-delay:.06s}form{animation-delay:.12s}.links{animation-delay:.2s}'
+        css+=('@keyframes novaRise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}'
+              'h1,p,form,.links{animation:novaRise .3s ease-out both}form{animation-delay:.04s}.links{animation-delay:.08s}'
               '@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}')
     result=re.sub(r'<a class="privacy".*?</a>','',result,flags=re.S)
     css+='.settings{left:auto;right:22px;bottom:22px;width:44px;height:44px;display:grid;place-items:center;padding:0;border-radius:13px}.settings:after{display:block;margin:0}.settings svg{display:none}'

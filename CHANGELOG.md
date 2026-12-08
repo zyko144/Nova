@@ -1,12 +1,42 @@
-## 4.5.0 — Lueurs et barre d’adresse
+## 4.5.0 — Style épuré, barre d’adresse et paramètres
 
 - Barre d’adresse façon Edge/Chrome : bouton « Installer ce site comme application » quand le site le propose (raccourci menu Démarrer et Bureau, désinstallation au même endroit), indicateur de zoom (Ctrl + / Ctrl - / Ctrl 0) et étoile des favoris qui se remplit (Ctrl+D pour ajouter ou retirer).
-- Nouvelles icônes Nova dessinées en lignes arrondies avec un dégradé violet, dans la barre d’outils, les onglets et les paramètres.
-- Onglets : onglet actif lumineux avec une lueur qui passe et un trait néon, survol mis en évidence.
-- Paramètres refaits : surlignage collé au bord gauche (texte décalé), libellés plus grands, lueur violette qui passe derrière les lettres, grand titre animé, cartes et interrupteurs lumineux, recherche de réglage repensée.
-- Notifications refaites : carte néon animée, lueur qui traverse le texte, pastille d’icône, barre de temps (pause au survol), entrée et sortie animées.
-- Ligne lumineuse sous la barre d’outils, contour néon animé de la barre d’adresse, page d’accueil avec aurore, logo qui respire et tuiles qui brillent.
-- Toutes les animations s’arrêtent avec le réglage « Animations discrètes » ou le réglage d’animations de Windows. Navigation privée en gris.
+- Nouvelles icônes de la barre d’outils, style Microsoft/Google : traits pleins et réguliers, couleur unie claire.
+- Style épuré : lueurs violettes fixes et douces, bordures fines, halo sous les boutons principaux. Aucune lumière qui défile ; seulement de courts fondus au survol, au focus et à l’ouverture.
+- Paramètres refaits : surlignage collé au bord gauche, libellés plus grands avec une légère lueur, lignes alignées de 56 px, grande lumière discrète en haut de page, recherche qui filtre aussi chaque réglage.
+- Notifications refaites : carte sobre entourée d’une lueur violette douce, pastille d’icône, barre de temps (pause au survol), entrée et sortie animées.
+- Menus, panneaux (protection, téléchargements) et boîtes de dialogue au même style violet que les paramètres, halo sous les boutons principaux, anneau autour de la couleur d’accent choisie.
+- Onglet actif avec un trait néon fixe, contour lumineux de la barre d’adresse au focus, page d’accueil plus calme.
+- Plus d’avertissement « Texte non envoyé » : les onglets et la fenêtre se ferment directement.
+- Couleur d’accent appliquée partout (fenêtre, onglets, menus, panneaux, dialogues, notifications, paramètres, accueil) et nouveau thème Clair.
+- Taille de l’interface réglable (90 à 150 %), icônes des sections de paramètres en couleur.
+- Panneau Téléchargements en lignes de 56 px avec barre de progression aux couleurs de Nova.
+- Logos réels des sites sur les tuiles d’accueil ajoutées (récupérés sur le site lui-même, sans service tiers).
+- Barre de chargement fine dans l’onglet, cadenas cliquable à gauche de la barre d’adresse, raccourcis clavier dans les infobulles (Ctrl+J téléchargements, Alt+F menu), fermeture d’onglet animée, onglets compacts automatiques sur petite fenêtre.
+- Liens vers des applications (claude://, mailto:, discord://…) proposés à l’ouverture au lieu d’être ignorés ; fenêtres de connexion (OAuth) ouvertes même après un chargement ; cadres blob:/data: autorisés.
+- Mode optimisé (Performances) : animations coupées, onglets endormis plus vite, cache réduit, mémoire limitée au prochain démarrage.
+- Par défaut, les onglets inactifs sont gelés puis libérés de la mémoire (délai réglable, jamais pour un onglet qui joue du son, partage la caméra ou est dans Yoru) ; onglets endormis grisés. Animations de Yoru arrêtées quand le panneau est caché.
+- Onglets verticaux (option), groupes d’onglets colorés, aperçu au survol plus rapide avec miniature, barre de favoris (Ctrl+Maj+B).
+- Clic droit sur un onglet : recharger, dupliquer, copier le lien ou en Markdown, grouper, fermer les autres ou ceux de droite ; Ctrl+Maj+T rouvre le dernier onglet fermé.
+- Palette de commandes Ctrl+K (onglets, favoris, historique, réglages, actions), recherche dans les menus Favoris et Historique, historique groupé par jour.
+- Suggestions de la barre d’adresse avec favicon et catégorie (onglet ouvert, favori, historique, recherche) ; un onglet déjà ouvert est rouvert au lieu d’être rechargé.
+- Les liens ouverts dans un nouvel onglet arrivent à côté de l’onglet actif ; première ouverture plus courte avec « Tout passer ».
+- Après une fermeture inattendue, Nova propose de restaurer les onglets un par un ; un onglet qui plante affiche « Onglet interrompu » avec Recharger (avant, rien ne s’affichait).
+- Journal d’erreurs local (À propos › Diagnostic), jamais envoyé.
+- Les sites qui affichent « navigateur non pris en charge » proposent d’ouvrir la page dans le moteur compatible.
+- Les téléchargements interrompus peuvent être relancés au démarrage suivant.
+- Mises à jour en arrière-plan : téléchargées et vérifiées en silence, installées à la fermeture (bouton « Redémarrer maintenant »).
+- Autorisations par site claires (Demander / Autoriser / Bloquer pour caméra, micro, position, notifications) depuis le cadenas ; effacement des données du site au même endroit.
+- Bloqueur de pubs et traqueurs dans le moteur classique avec compteur par page et désactivation par site ; bilan hebdomadaire local.
+- Mots de passe : alerte sur les mots de passe réutilisés, générateur au clic droit dans un champ, délai de reverrouillage du coffre réglable.
+- HTTPS uniquement avec exceptions mémorisées : un site sans HTTPS propose « Continuer en HTTP » (il était inaccessible avant).
+- Proxy système, aucun, manuel ou Tor (logiciel Tor requis), appliqué au démarrage ; couleur par profil.
+- Recherche dans la page (Ctrl+F, F3), capture annotée (crayon, flèche, cadre, flou, texte), Pomodoro, proposition de traduction des pages étrangères, lecteur flottant redimensionnable qui retient sa taille, import depuis Opera GX, Vivaldi et Chromium.
+- Écran partagé (deux sites dans un onglet), collections avec notes, applis latérales (WhatsApp, Discord, Messenger, Spotify, Claude, ChatGPT ; Ctrl+Maj+E), mode présentation plein écran, mode streamer.
+- Mascotte Nova sur les téléchargements terminés, lumière de l’accueil selon l’heure, extensions Nova (vos scripts .js avec @match, activables un par un).
+- Nova en ligne (Paramètres › Compte et démarrage) : compte, onglets visibles sur le téléphone, liens envoyés du téléphone ouverts sur le PC, co-navigation (votre page suivie en direct par lien).
+- Appli mobile Nova (https://nova-mobile-six.vercel.app, installable) : recherche façon Safari, envoi de liens au PC, onglets du PC, co-navigation et Yoru.
+- Tout respecte le réglage « Animations discrètes » et celui de Windows. Navigation privée en gris.
 
 ## 4.4.1 — Écran d’import natif
 

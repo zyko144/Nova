@@ -74,12 +74,24 @@ class Page(QWebEnginePage):
             return False
         if main and url.scheme() in ('http','https'):
             if not self.window.permit_navigation(url,self.window.current()):return False
-            target=upgrade_http(url.toString(),self.window.http_exceptions)
-            if target!=url.toString():QTimer.singleShot(0,lambda:self.setUrl(QUrl(target)));return False
+            target=self.window.https_target(url.toString())
+            if target!=url.toString():
+                if not hasattr(self,'_upgraded_hosts'):self._upgraded_hosts=set()
+                self._upgraded_hosts.add(QUrl(target).host())
+                QTimer.singleShot(0,lambda:self.setUrl(QUrl(target)));return False
         if main and not self.media_bypass and media_url(url) and helper_path().exists():
             QTimer.singleShot(0,lambda:self.window.open_media(url,self))
             return False
-        return url.scheme().lower() in ('https', 'http', 'about')
+        scheme=url.scheme().lower()
+        if scheme in ('https','http','about'):return True
+        # Embedded frames (captchas, payment widgets, previews) and in-page blobs.
+        if scheme in ('blob','data') and not main:return True
+        if scheme=='blob':return True
+        # Links to desktop apps (claude://, mailto:, discord://…): ask, then hand
+        # them to Windows instead of silently ignoring the click.
+        if self.window.external_scheme(url):
+            QTimer.singleShot(0,lambda u=QUrl(url):self.window.open_external(u,self))
+        return False
     def createWindow(self, kind):
         return None
 
@@ -106,6 +118,7 @@ class NovaWebView(QWebEngineView):
             menu.addSeparator()
         if request.selectedText():menu.addAction(menu_icon('copy'),'Copier la sélection').triggered.connect(lambda:self.page().triggerAction(QWebEnginePage.WebAction.Copy))
         if request.isContentEditable():menu.addAction(menu_icon('paste'),'Coller').triggered.connect(lambda:self.page().triggerAction(QWebEnginePage.WebAction.Paste))
+        if request.isContentEditable() and not self.window.private:menu.addAction(menu_icon('key'),'Suggérer un mot de passe fort').triggered.connect(lambda:self.window.suggest_password(self))
         menu.addAction(menu_icon('back'),'Retour').triggered.connect(self.back)
         menu.addAction(menu_icon('forward'),'Suivant').triggered.connect(self.forward)
         menu.addAction(menu_icon('reload'),'Actualiser').triggered.connect(self.reload)
@@ -116,9 +129,15 @@ class NovaWebView(QWebEngineView):
 
 from features import Features
 from omnibox import Omnibox
+from performance import Performance,startup_flags
+from tabs_extra import Tabs
+from reliability import Reliability
+from protection_extra import Protection
+from features_extra import Extras
+from cloud import Cloud
 from security import upgrade_http,suspicious
 
-class Browser(Omnibox,Features,QMainWindow):
+class Browser(Omnibox,Performance,Tabs,Reliability,Protection,Extras,Cloud,Features,QMainWindow):
     searchStatus=Signal(str)
     preferenceChanged=Signal(str,object)
     def __init__(self,private=False,isolated=False):
@@ -191,6 +210,7 @@ class Browser(Omnibox,Features,QMainWindow):
         chrome=QWidget(); chrome.setObjectName('chrome'); column=QVBoxLayout(chrome); column.setContentsMargins(0,0,0,0); column.setSpacing(0)
         self.titlebar=TitleBar(self); row=QHBoxLayout(self.titlebar); row.setContentsMargins(14,0,0,0); row.setSpacing(0)
         logo=QLabel();logo.setFixedWidth(36);logo.setAlignment(Qt.AlignmentFlag.AlignCenter);logo.setPixmap(icon('logo',30).pixmap(30,30));row.addWidget(logo);row.addSpacing(12)
+        self.profile_dot=QLabel();self.profile_dot.setFixedSize(8,8);self.profile_dot.hide();row.addWidget(self.profile_dot,0,Qt.AlignmentFlag.AlignVCenter);row.addSpacing(6)
         self.top_tabs=NovaTabBar(); self.top_tabs.setDocumentMode(True); self.top_tabs.setTabsClosable(True); self.top_tabs.setMovable(True); self.top_tabs.setExpanding(False)
         self.top_tabs.currentChanged.connect(self.activate_tab)
         self.top_tabs.tabCloseRequested.connect(self.close_tab)
@@ -198,7 +218,7 @@ class Browser(Omnibox,Features,QMainWindow):
         self.top_tabs.attach(self)
         row.addWidget(self.top_tabs)
         def button(name,callback,tip,width=42):
-            btn=QToolButton(); btn.setAutoRaise(True); btn.setCursor(Qt.CursorShape.ArrowCursor);btn.setIcon(icon(name)); btn.setIconSize(QSize(22,22)); btn.setFixedSize(width,54); btn.setToolTip(tip); btn.clicked.connect(callback); return btn
+            btn=QToolButton(); btn.setAutoRaise(True); btn.setCursor(Qt.CursorShape.ArrowCursor);btn.setIcon(icon(name));btn.setProperty('nova_icon',name); btn.setIconSize(QSize(22,22)); btn.setFixedSize(width,54); btn.setToolTip(tip); btn.clicked.connect(callback); return btn
         new_tab_button = button('plus',lambda:self.new_tab(),'Nouvel onglet (Ctrl+T)')
         new_tab_button.setFixedSize(30,30)
         row.addWidget(new_tab_button,alignment=Qt.AlignmentFlag.AlignVCenter)
@@ -209,15 +229,14 @@ class Browser(Omnibox,Features,QMainWindow):
         column.addWidget(self.titlebar)
         self.bar=bar=QToolBar('Navigation'); bar.setMovable(False); bar.setIconSize(QSize(22,22)); bar.setFixedHeight(58)
         column.addWidget(bar)
-        from glow import GlowLine
-        self.chrome_glow=GlowLine(self,chrome);column.addWidget(self.chrome_glow)
         self.setMenuWidget(chrome); self.chrome=chrome
         for name, callback, shortcut,tip in [('back', self.go_back, 'Alt+Left','Précédent'), ('forward', self.go_forward, 'Alt+Right','Suivant'), ('reload', lambda:self.current().reload(), 'Ctrl+R','Actualiser'), ('home', self.home, 'Alt+Home','Accueil')]:
             action = bar.addAction(icon(name),tip); action.triggered.connect(lambda checked=False, cb=callback:cb()); action.setShortcut(shortcut)
         self.address = QLineEdit(); self.address.setPlaceholderText('Rechercher ou entrer une adresse…')
         self._displayed_address = ''
         self.address.setFixedHeight(40);self.address.setObjectName('address')
-        self.address.addAction(icon('search'),QLineEdit.ActionPosition.LeadingPosition)
+        self.lead_action=self.address.addAction(icon('search'),QLineEdit.ActionPosition.LeadingPosition)
+        self.lead_action.triggered.connect(lambda:self.site_panel() if self.current() is not None and self.current().url().scheme() in ('http','https') else self.address.setFocus())
         self.setup_address_actions()
         self.address.returnPressed.connect(self.submit_address)
         bar.addWidget(self.address)
@@ -226,8 +245,11 @@ class Browser(Omnibox,Features,QMainWindow):
         for name,callback,tip in [('download',self.downloads_menu,'Téléchargements'),('extensions',self.extensions_info,'Extensions'),('profile',self.open_account,'Compte Google'),('settings',self.open_settings,'Paramètres'),('menu',self.menu,'Menu Nova')]:
             action=bar.addAction(icon(name),tip);action.triggered.connect(callback)
             if name=='profile':self.profile_action=action
+        tips={'Précédent':'Précédent (Alt+←)','Suivant':'Suivant (Alt+→)','Actualiser':'Actualiser (Ctrl+R)','Accueil':'Accueil (Alt+Début)','Téléchargements':'Téléchargements (Ctrl+J)','Paramètres':'Paramètres','Menu Nova':'Menu Nova (Alt+F)'}
+        for action in bar.actions():
+            if action.text() in tips:action.setToolTip(tips[action.text()])
         self.sync_client.signedIn.connect(self.update_google_profile);self.sync_client.avatarChanged.connect(self.update_google_profile)
-        for key, callback in [('Ctrl+=', lambda:self.zoom_by(.1)), ('Ctrl++', lambda:self.zoom_by(.1)), ('Ctrl+-', lambda:self.zoom_by(-.1)), ('Ctrl+0', self.reset_zoom), ('Ctrl+D', self.bookmark), ('Ctrl+L', lambda:self.address.setFocus()), ('Ctrl+W', lambda:self.close_tab(self.tabs.currentIndex())), ('Ctrl+Tab', lambda:self.tabs.setCurrentIndex((self.tabs.currentIndex()+1)%self.tabs.count())), ('F11', self.toggle_browser_fullscreen)]:
+        for key, callback in [('Ctrl+=', lambda:self.zoom_by(.1)), ('Ctrl++', lambda:self.zoom_by(.1)), ('Ctrl+-', lambda:self.zoom_by(-.1)), ('Ctrl+0', self.reset_zoom), ('Ctrl+D', self.bookmark), ('Ctrl+J', self.downloads_menu), ('Alt+F', self.menu), ('Ctrl+L', lambda:self.address.setFocus()), ('Ctrl+W', lambda:self.close_tab(self.tabs.currentIndex())), ('Ctrl+Tab', lambda:self.tabs.setCurrentIndex((self.tabs.currentIndex()+1)%self.tabs.count())), ('F11', self.toggle_browser_fullscreen)]:
             action=QAction(self); action.setShortcut(QKeySequence(key)); action.triggered.connect(callback); self.addAction(action)
         self.setStyleSheet('''QMainWindow,QTabWidget::pane{background:#07060e;border:0}QToolBar{background:#100d1c;border:0;padding:10px;spacing:8px}QToolButton{color:#d4c4ff;background:transparent;border:0;border-radius:10px;padding:8px;font-size:22px}QToolButton:hover{background:#302047}QLineEdit{background:#080710;border:1px solid #292034;border-radius:21px;padding:12px 18px;color:#eee;font-size:15px;min-width:300px}QTabBar::tab{background:#0a0811;color:#a99dbf;padding:13px 26px;min-width:130px;max-width:220px}QTabBar::tab:selected{background:#20162f;color:#f5eeff;border-top:2px solid #9b46ff}QMenu{background:#171120;color:#eee;border:1px solid #4b3069}QMenu::item{padding:9px 25px}QMenu::item:selected{background:#4b2568}QStatusBar{background:#100d1c;color:#c5b4df}''')
         self.setStyleSheet(self.styleSheet()+'''QWidget#chrome,QWidget#titleBar{background:#080611}QToolBar{background:#100d1c;padding:4px 16px;spacing:16px;border-bottom:1px solid #21172e}QToolButton{padding:6px}QToolButton#closeWindow:hover{background:#b62b51}QTabBar::tab{background:transparent;min-width:170px;max-width:230px;padding:14px 20px;border:0;color:#b8abc9}QTabBar::tab:selected{background:#1a1429;border-top:0;border-top-left-radius:20px;border-top-right-radius:20px;color:#f8f1ff}QLineEdit{padding:10px 16px;border-radius:24px;min-width:200px;border:0;background:#080610}QTabWidget::pane{border:0}''')
@@ -251,6 +273,13 @@ class Browser(Omnibox,Features,QMainWindow):
         self._session_timer=QTimer(self);self._session_timer.setSingleShot(True);self._session_timer.setInterval(600);self._session_timer.timeout.connect(self.save_session)
         self.previous_session=self.data.get('session',{});self._session_ready=False
         self.setup_feature_ui()
+        self.init_performance()
+        self.init_tabs_extra()
+        self.init_reliability()
+        self.init_protection()
+        self.show_profile_color()
+        self.init_extras()
+        self.init_cloud()
         QTimer.singleShot(0,self.start_session)
     def save(self):
         self._save_timer.stop()
@@ -273,7 +302,7 @@ class Browser(Omnibox,Features,QMainWindow):
         view=self.current()
         if not isinstance(view,(MediaView,QWebEngineView)):return
         from floating import FloatingPlayer
-        self.floating=FloatingPlayer(self,view)
+        self.floating=FloatingPlayer(self,view);self.polish_floating(self.floating)
     def activate_tab(self,index):
         view=self.top_tabs.tabData(index) if index>=0 else None
         if view is not None and self.tabs.indexOf(view)>=0:self.tabs.setCurrentWidget(view)
@@ -282,7 +311,12 @@ class Browser(Omnibox,Features,QMainWindow):
         self.tabs.blockSignals(True);self.tabs.tabBar().moveTab(old,new)
         if selected is not None:self.tabs.setCurrentWidget(selected)
         self.tabs.blockSignals(False);self.tab_changed()
+        if hasattr(self,'schedule_vertical'):self.schedule_vertical()
     def tab_changed(self,*args):
+        if hasattr(self,'mark_active'):
+            if hasattr(self,'capture_preview'):self.capture_preview(getattr(self,'_active_view',None))
+            self.mark_active(getattr(self,'_active_view',None));self.mark_active(self.current())
+            self.schedule_vertical()
         current=self.current();previous=self._active_view
         if previous is not current:
             if getattr(self,'_video_fullscreen_active',False):self.exit_video_fullscreen(previous)
@@ -308,8 +342,10 @@ class Browser(Omnibox,Features,QMainWindow):
     def start_session(self):
         self._session_ready=True
         if self.private or QApplication.applicationName()!='NovaBrowser':return
-        if self.previous_session.get('tabs'):
+        if getattr(self,'crashed_last_time',False) and self.offer_crash_restore():pass
+        elif self.previous_session.get('tabs'):
             self.updater.notify('Retrouvez vos onglets','Votre dernière session est disponible.',self.restore_session,action_text='Restaurer la session',symbol='reload')
+        if self.data.get('pending_downloads'):QTimer.singleShot(12000,self.offer_pending_downloads)
         if not self.data.get('welcome_completed') or not self.data.get('welcome_identity_seen'):
             self.show_welcome()
         else:QTimer.singleShot(4000,self.offer_default_browser)
@@ -448,16 +484,47 @@ class Browser(Omnibox,Features,QMainWindow):
         black=self.data.get('preferences',{}).get('theme')=='black'
         accent=self.data['preferences'].get('accent','#9338ff')
         if not re.fullmatch(r'#[0-9a-fA-F]{6}',str(accent)):accent='#9338ff'
-        if getattr(self,'_applied_theme',None)==(black,accent):return
-        self._applied_theme=(black,accent)
+        from ui import styled,theme_state,ink
+        state=(black,)+theme_state(self)+(self.data['preferences'].get('ui_scale',100),)
+        if getattr(self,'_applied_theme',None)==state:return
+        self._applied_theme=state
         bg='#030304' if black else '#080611';bar='#08080b' if black else '#100c19'
-        self.setStyleSheet(self._base_style+f'''QWidget#chrome,QWidget#titleBar{{background:{bg};border:0}}QToolBar{{background:{bar};border:0;padding:3px 14px;spacing:12px}}QToolButton{{background:transparent;border:0;padding:0;border-radius:9px}}QToolButton:hover{{background:rgba(132,76,185,23)}}QToolButton:pressed{{background:rgba(132,76,185,38)}}QToolButton#closeWindow:hover{{background:rgba(220,59,108,45)}}QTabBar{{background:transparent;border:0}}QTabBar::tab,QTabBar::tab:selected{{background:transparent;border:0;margin:0;padding:0 12px;height:42px;min-width:220px}}QMenu::item:selected{{background:{accent}44}}QLineEdit:focus{{border:1px solid {accent}}}QLineEdit#address{{background:#0c0915;border:1px solid #1d1530;border-radius:20px;padding:6px 12px;font-size:15px;color:#f3edff;selection-background-color:{accent}88}}QLineEdit#address:hover{{background:#0f0b1a}}QLineEdit#address:focus{{border:1px solid transparent;background:#100b1d}}QToolButton:hover{{background:rgba(150,90,230,34)}}''')
+        self.setStyleSheet(styled(self._base_style+f'''QWidget#chrome,QWidget#titleBar{{background:{bg};border:0}}QToolBar{{background:{bar};border:0;padding:3px 14px;spacing:12px}}QToolButton{{background:transparent;border:0;padding:0;border-radius:9px}}QToolButton:hover{{background:rgba(132,76,185,23)}}QToolButton:pressed{{background:rgba(132,76,185,38)}}QToolButton#closeWindow:hover{{background:rgba(220,59,108,45)}}QTabBar{{background:transparent;border:0}}QTabBar::tab,QTabBar::tab:selected{{background:transparent;border:0;margin:0;padding:0 12px;height:42px;min-width:220px}}QMenu::item:selected{{background:{accent}44}}QLineEdit:focus{{border:1px solid {accent}}}QLineEdit#address{{background:#0c0915;border:1px solid #1d1530;border-radius:20px;padding:6px 12px;font-size:15px;color:#f3edff;selection-background-color:{accent}88}}QLineEdit#address:hover{{background:#0f0b1a}}QLineEdit#address:focus{{border:1px solid transparent;background:#100b1d}}QToolButton:hover{{background:rgba(150,90,230,34)}}''',self))
+        palette=self.tabs.palette();palette.setColor(QPalette.ColorRole.Window,ink(self,'#07060e'));self.tabs.setPalette(palette)
+        for i in range(self.tabs.count()):
+            view=self.tabs.widget(i)
+            if isinstance(view,QWebEngineView):view.page().setBackgroundColor(ink(self,'#07060e'))
+        self.refresh_chrome_icons()
         self.top_tabs.setDrawBase(False)
     def set_theme(self,theme):
-        self.data['preferences']['theme']=theme;self.save();self.apply_theme();self.refresh_home_tabs()
+        self.data['preferences']['theme']=theme;self.save();self.apply_theme();self.refresh_home_tabs();self.restyle_internal_pages()
     def set_accent(self,color):
         self.data['preferences']['accent']=color;self.save();self.refresh_home_tabs()
-        self.apply_theme()
+        self.apply_theme();self.restyle_internal_pages()
+    def restyle_internal_pages(self):
+        from ui import apply_palette
+        for i in range(self.tabs.count()):
+            view=self.tabs.widget(i)
+            if isinstance(view,InternalPage):
+                apply_palette(view,self)
+                if hasattr(view,'refresh_icons'):view.refresh_icons()
+                view.update()
+        self.top_tabs.update()
+    def refresh_chrome_icons(self):
+        """Toolbar and title-bar icons follow the light/dark theme."""
+        if self.private:return
+        from ui import generated_icon,ink
+        color=ink(self,'#e4dcf3').name()
+        names={'Précédent':'back','Suivant':'forward','Actualiser':'reload','Accueil':'home','Téléchargements':'download','Extensions':'extensions','Compte Google':'profile','Paramètres':'settings','Menu Nova':'menu','Protection de ce site':'shield'}
+        for action in self.bar.actions():
+            name=names.get(action.text())
+            if name:action.setIcon(generated_icon(name,24,color=color))
+        if hasattr(self,'yoru'):self.yoru.action.setIcon(generated_icon('video',24,color=color))
+        for button in self.titlebar.findChildren(QToolButton):
+            name=button.property('nova_icon')
+            if name:button.setIcon(generated_icon(name,24,color=color))
+        if hasattr(self,'_omni_icons'):
+            self.setup_omnibox_icons();self.refresh_address_actions()
     def ensure_search(self):
         if self.search is None:
             from nova_search import LocalSearch
@@ -497,7 +564,7 @@ class Browser(Omnibox,Features,QMainWindow):
             finally:self.search_crawling=False
         threading.Thread(target=run,daemon=True).start()
     def update_tab_style(self,*args):
-        self.top_tabs.compact=self.data['preferences'].get('compact_tabs',False)
+        self.top_tabs.compact=self.data['preferences'].get('compact_tabs',False) or self.width()<1150
         self.top_tabs.show_icons=self.data['preferences'].get('tab_icons',True)
         self.top_tabs.updateGeometry()
         self.top_tabs.update()
@@ -507,10 +574,13 @@ class Browser(Omnibox,Features,QMainWindow):
         if self.private:
             from ui import monochrome
             close.setIcon(monochrome(close.icon(),20))
-        close.setCursor(Qt.CursorShape.ArrowCursor)
+        close.setCursor(Qt.CursorShape.ArrowCursor);close.setToolTip('Fermer l’onglet (Ctrl+W)')
         close.clicked.connect(lambda:self.close_tab(self.top_tabs.tabAt(close.mapTo(self.top_tabs,close.rect().center()))))
         self.top_tabs.setTabButton(index,QTabBar.ButtonPosition.RightSide,close)
     def add_internal(self,view,name,ico):
+        if not isinstance(view,SettingsPage):
+            from ui import apply_palette
+            apply_palette(view,self)
         self.top_tabs.blockSignals(True);index=self.top_tabs.addTab(icon(ico),name);self.top_tabs.setTabData(index,view);self.decorate_tab(index);self.top_tabs.blockSignals(False)
         self.tabs.addTab(view,name);self.tabs.setCurrentWidget(view);self.sync();return view
     def open_settings(self,section=0):
@@ -520,11 +590,8 @@ class Browser(Omnibox,Features,QMainWindow):
             view=self.tabs.widget(i)
             if isinstance(view,SettingsPage):self.tabs.setCurrentIndex(i);view.nav.setCurrentRow(section);return view
         view=SettingsPage(self)
-        if self.private:
-            from ui import neutral_style,monochrome
-            for child in [view]+view.findChildren(QWidget):
-                if child.styleSheet():child.setStyleSheet(neutral_style(child.styleSheet()))
-            for j in range(view.nav.count()):view.nav.item(j).setIcon(monochrome(view.nav.item(j).icon(),23))
+        from ui import apply_palette
+        apply_palette(view,self)
         view.nav.setCurrentRow(section);return self.add_internal(view,'Paramètres','settings')
     def open_account(self):
         if self.private:
@@ -572,7 +639,10 @@ class Browser(Omnibox,Features,QMainWindow):
     def resizeEvent(self,event):
         if getattr(self,'_lock_overlay',None):self._lock_overlay.setGeometry(self.rect())
         super().resizeEvent(event)
-        if hasattr(self,'top_tabs'):self.top_tabs.updateGeometry()
+        if hasattr(self,'top_tabs'):
+            compact=self.data['preferences'].get('compact_tabs',False) or self.width()<1150
+            if getattr(self.top_tabs,'compact',None)!=compact:self.top_tabs.compact=compact;self.top_tabs.update()
+            self.top_tabs.updateGeometry()
         if hasattr(self,'updater') and self.updater.toast:
             try:self.updater.toast.reposition(self)
             except RuntimeError:pass
@@ -611,7 +681,7 @@ class Browser(Omnibox,Features,QMainWindow):
         self.address.clearFocus()
         if not self.permit_navigation(url,self.current()):return
         self._displayed_address = self.address.text()
-        url=QUrl(upgrade_http(url.toString(),self.http_exceptions))
+        url=QUrl(self.https_target(url.toString()))
         if url.scheme()=='nova':
             if url.host()=='search':self.navigate(QUrl(self.search_url(parse_qs(urlsplit(url.toString()).query).get('q',[''])[0])));return
             self.open_account() if url.host()=='account' else self.open_settings();return
@@ -698,6 +768,40 @@ class Browser(Omnibox,Features,QMainWindow):
             url=dialog.address.text();self.data['shortcuts']=[x for x in self.data['shortcuts'] if x['url']!=url]
             self.data['hidden_shortcuts']=[u for u in self.data['hidden_shortcuts'] if u!=url]
             self.data['shortcuts'].append({'title':dialog.name.text().strip(),'url':url});self.save();self.refresh_home_tabs()
+            self.fetch_shortcut_icon(url)
+    def remember_shortcut_icon(self,host,image,force=False):
+        """Point 3: keep a small PNG of the site logo for home tiles."""
+        from PySide6.QtCore import QBuffer,QByteArray,QIODevice
+        import base64
+        if not host or image.isNull():return False
+        host=host.lower().removeprefix('www.');changed=False;encoded=None
+        for entry in self.data.get('shortcuts',[]):
+            if QUrl(entry.get('url','')).host().lower().removeprefix('www.')!=host or (entry.get('icon') and not force):continue
+            if encoded is None:
+                scaled=image.scaled(64,64,Qt.AspectRatioMode.KeepAspectRatio,Qt.TransformationMode.SmoothTransformation)
+                array=QByteArray();buffer=QBuffer(array);buffer.open(QIODevice.OpenModeFlag.WriteOnly);scaled.save(buffer,'PNG')
+                encoded='data:image/png;base64,'+base64.b64encode(bytes(array)).decode()
+            entry['icon']=encoded;changed=True
+        if changed:self.schedule_save()
+        return changed
+    def fetch_shortcut_icon(self,url):
+        from PySide6.QtNetwork import QNetworkAccessManager,QNetworkRequest
+        from PySide6.QtGui import QImage
+        target=QUrl(url)
+        if target.scheme()!='https' or not target.host():return
+        if not hasattr(self,'_icon_net'):self._icon_net=QNetworkAccessManager(self)
+        candidates=['/apple-touch-icon.png','/favicon.ico']
+        def attempt():
+            if not candidates:return
+            request=QNetworkRequest(QUrl('https://'+target.host()+candidates.pop(0)));request.setTransferTimeout(8000)
+            request.setAttribute(QNetworkRequest.Attribute.RedirectPolicyAttribute,QNetworkRequest.RedirectPolicy.NoLessSafeRedirectPolicy)
+            reply=self._icon_net.get(request)
+            def done():
+                data=bytes(reply.read(400*1024));reply.deleteLater();image=QImage()
+                if image.loadFromData(data) and image.width()>=16 and self.remember_shortcut_icon(target.host(),image,True):self.refresh_home_tabs()
+                else:attempt()
+            reply.finished.connect(done)
+        attempt()
     def remove_shortcut(self,url):
         url=canonical_url(url)
         self.data['shortcuts']=[x for x in self.data['shortcuts'] if canonical_url(x['url'])!=url]
@@ -719,7 +823,7 @@ class Browser(Omnibox,Features,QMainWindow):
         if self._private_locked:return
         self.download_panel.show_panel(toggle=isinstance(checked,bool))
     def new_tab(self, url=None, *, popup=False):
-        view=NovaWebView(self); page=Page(self.profile,self);page.setBackgroundColor(QColor('#080808' if self.private else '#07060e')); view.setPage(page)
+        view=NovaWebView(self); page=Page(self.profile,self);page.setBackgroundColor(QColor('#080808') if self.private else __import__('ui').ink(self,'#07060e')); view.setPage(page)
         install_bridge(self,view)
         settings=page.settings()
         settings.setAttribute(QWebEngineSettings.WebAttribute.LocalContentCanAccessFileUrls, False)
@@ -729,25 +833,33 @@ class Browser(Omnibox,Features,QMainWindow):
         settings.setAttribute(QWebEngineSettings.WebAttribute.JavascriptCanPaste, False)
         settings.setAttribute(QWebEngineSettings.WebAttribute.WebRTCPublicInterfacesOnly,self.data['preferences'].get('webrtc_public',True))
         settings.setAttribute(QWebEngineSettings.WebAttribute.FullScreenSupportEnabled, True)
+        settings.setAttribute(QWebEngineSettings.WebAttribute.DnsPrefetchEnabled, True)
         page.fullScreenRequested.connect(lambda request:(request.accept(),self.fullscreen(request.toggleOn(),view)) if view is self.current() else request.reject())
         page.permissionRequested.connect(lambda permission:self.ask_permission(view,permission.origin().toString(),permission.permissionType().name,lambda yes:permission.grant() if yes else permission.deny()))
         page.newWindowRequested.connect(lambda request:self.popup_request(view,request))
         page.certificateError.connect(lambda error:error.rejectCertificate())
-        page.renderProcessTerminated.connect(lambda *args:self.statusBar().showMessage('Onglet interrompu : rechargez la page.'))
+        page.renderProcessTerminated.connect(lambda status,code:self.tab_crashed(view,status,code))
         self.top_tabs.blockSignals(True)
-        index=self.top_tabs.addTab(getattr(self,'private_icon',icon('logo')),'Navigation privée' if self.private else 'Nouvel onglet');self.top_tabs.setTabData(index,view);self.decorate_tab(index)
+        # Point 50: links and popups open next to the current tab; Ctrl+T goes last.
+        position=self.tabs.currentIndex()+1 if (popup or isinstance(url,QUrl)) and self.tabs.count() else self.tabs.count()
+        while position<self.tabs.count() and getattr(self.tabs.widget(position),'_opened_from',None) is self.current():position+=1
+        index=self.top_tabs.insertTab(position,getattr(self,'private_icon',icon('logo')),'Navigation privée' if self.private else 'Nouvel onglet');self.top_tabs.setTabData(index,view);self.decorate_tab(index)
         self.top_tabs.blockSignals(False)
-        self.tabs.addTab(view,'Nouvel onglet'); self.tabs.setCurrentWidget(view)
+        view._opened_from=self.current() if (popup or isinstance(url,QUrl)) else None
+        self.tabs.insertTab(position,view,'Nouvel onglet'); self.tabs.setCurrentWidget(view)
         view.titleChanged.connect(lambda title:self.title(view,title))
         view.iconChanged.connect(lambda image:self.tab_favicon(view,image))
         view.urlChanged.connect(lambda u:self.page_url_changed(view))
         view.loadFinished.connect(lambda ok:self.loaded(view,ok))
+        view.loadStarted.connect(lambda:self.tab_loading(view,0))
+        view.loadProgress.connect(lambda value:self.tab_loading(view,value))
+        view.loadFinished.connect(lambda ok:self.tab_loading(view,None))
         page.recentlyAudibleChanged.connect(lambda *args:self.top_tabs.update())
         if popup:
             # openIn() owns the first navigation and the connection to window.opener.
             return view
         if isinstance(url,QUrl):
-            if self.permit_navigation(url,view):view.setUrl(QUrl(upgrade_http(url.toString(),self.http_exceptions)))
+            if self.permit_navigation(url,view):view.setUrl(QUrl(self.https_target(url.toString())))
         else:
             page.home_pending=True
             view.setHtml(self.home_markup(),QUrl('about:blank'))
@@ -777,11 +889,13 @@ class Browser(Omnibox,Features,QMainWindow):
         self.exit_video_fullscreen(view)
         self.revoke_site(view)
         view._closing=True
+        if hasattr(self,'remember_closed'):self.remember_closed(view)
         hidden=getattr(view,'forward_media',None)
         if hidden is not None:hidden.stop();hidden.deleteLater();view.forward_media=None
         # Keep the stack populated before removing its last native surface.
         if self.tabs.count()==1:self.new_tab()
         view.hide()
+        self.animate_tab_close(index)
         self.top_tabs.blockSignals(True); self.top_tabs.removeTab(index); self.top_tabs.blockSignals(False)
         self.tabs.removeTab(index)
         if hasattr(self,'_session_timer') and self._session_ready:self._session_timer.start()
@@ -791,18 +905,45 @@ class Browser(Omnibox,Features,QMainWindow):
         elif isinstance(view,InternalPage):view.deleteLater()
         elif view: view.page().deleteLater(); view.deleteLater()
         if not self.tabs.count(): self.new_tab()
+        if hasattr(self,'schedule_vertical'):self.schedule_vertical()
+        if hasattr(self,'cloud_schedule_tabs'):self.cloud_schedule_tabs()
+    def tab_loading(self,view,value):
+        """Point 13: thin progress line drawn under the tab while a page loads."""
+        view._load_progress=value
+        index=self.tabs.indexOf(view)
+        if index>=0:self.top_tabs.update(self.top_tabs.tabRect(index))
+    def animate_tab_close(self,index):
+        """Point 17: the closed tab shrinks and fades; the close itself never waits."""
+        from glow import animated
+        if not animated(self) or not 0<=index<self.top_tabs.count():return
+        from PySide6.QtCore import QPropertyAnimation,QParallelAnimationGroup,QRect,QEasingCurve
+        from PySide6.QtWidgets import QGraphicsOpacityEffect
+        rect=self.top_tabs.tabRect(index)
+        if rect.width()<8:return
+        ghost=QLabel(self.top_tabs);ghost.setPixmap(self.top_tabs.grab(rect));ghost.setGeometry(rect);ghost.setScaledContents(True);ghost.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents);ghost.show();ghost.raise_()
+        effect=QGraphicsOpacityEffect(ghost);ghost.setGraphicsEffect(effect)
+        group=QParallelAnimationGroup(ghost)
+        fade=QPropertyAnimation(effect,b'opacity',group);fade.setDuration(170);fade.setStartValue(1.0);fade.setEndValue(0.0);group.addAnimation(fade)
+        shrink=QPropertyAnimation(ghost,b'geometry',group);shrink.setDuration(170);shrink.setStartValue(rect);shrink.setEndValue(QRect(rect.center().x(),rect.y()+6,1,rect.height()-12));shrink.setEasingCurve(QEasingCurve.Type.InCubic);group.addAnimation(shrink)
+        group.finished.connect(ghost.deleteLater);group.start()
     def title(self,view,title):
         if self.presentation:return
         index=self.tabs.indexOf(view)
         if index>=0:
             self.tabs.setTabText(index,title[:28] or 'Nouvel onglet'); self.tabs.setTabToolTip(index,title)
             self.top_tabs.setTabText(index,title[:28] or 'Nouvel onglet'); self.top_tabs.setTabToolTip(index,'' if self.presentation else title)
+            if hasattr(self,'schedule_vertical'):self.schedule_vertical()
     def tab_favicon(self,view,image):
         if self.presentation:return
         index=self.tabs.indexOf(view)
         if index>=0:
             value=image if not image.isNull() else icon('logo')
             self.tabs.setTabIcon(index,value);self.top_tabs.setTabIcon(index,value)
+            if hasattr(self,'schedule_vertical'):self.schedule_vertical()
+        if not image.isNull() and not self.private:
+            self.remember_shortcut_icon(view.url().host(),image.pixmap(64,64).toImage())
+            if not hasattr(self,'favicons'):self.favicons={}
+            self.favicons[view.url().host().lower().removeprefix('www.')]=image
     def capture_credentials(self,view,payload):
         if self.vault is None or not isinstance(payload,dict):return
         origin=secure_origin(view.url().toString())
@@ -844,7 +985,7 @@ class Browser(Omnibox,Features,QMainWindow):
             return
         if self.data['preferences'].get('hello_vault',False) and not verified and time.monotonic()>self.hello_until:
             def unlocked(ok):
-                if ok and self.tabs.indexOf(view)>=0 and secure_origin(view.url().toString())==origin:self.hello_until=time.monotonic()+120;self.fill_credentials(view,username,True)
+                if ok and self.tabs.indexOf(view)>=0 and secure_origin(view.url().toString())==origin:self.hello_until=time.monotonic()+self.vault_unlock_seconds();self.fill_credentials(view,username,True)
             self.hello.verify(unlocked);return
         records=self.vault.for_site(origin);prefs=self.data['preferences'];record=next((x for x in records if x['username'].strip().casefold()==username.strip().casefold()),None)
         if record is None and not username and len(records)==1:record=records[0]
@@ -858,8 +999,11 @@ class Browser(Omnibox,Features,QMainWindow):
         if self.vault is None:dialog.body.addWidget(QLabel('Le coffre Windows est indisponible.'))
         else:
             scroll=QScrollArea();scroll.setWidgetResizable(True);scroll.setMaximumHeight(330);scroll.setMinimumHeight(120);scroll.setStyleSheet('QScrollArea{border:0;background:transparent}');content=QWidget();items=QVBoxLayout(content)
+            reused=self.reused_passwords()
+            if reused:
+                warn=QLabel(f'⚠ {sum(1 for r in self.vault.data["credentials"] if r.get("password") in reused)} identifiants partagent un mot de passe déjà utilisé ailleurs. Changez-les pour limiter les risques.');warn.setWordWrap(True);warn.setStyleSheet('color:#ffb38a');dialog.body.addWidget(warn)
             for record in list(self.vault.data['credentials']):
-                row=QHBoxLayout();label=QLabel(record['origin']+'\n'+record['username']);label.setTextFormat(Qt.TextFormat.PlainText);row.addWidget(label);row.addStretch();button=QPushButton('Supprimer');row.addWidget(button);items.addLayout(row)
+                row=QHBoxLayout();label=QLabel(record['origin']+'\n'+record['username']+('  ·  mot de passe réutilisé' if record.get('password') in reused else ''));label.setTextFormat(Qt.TextFormat.PlainText);row.addWidget(label);row.addStretch();button=QPushButton('Supprimer');row.addWidget(button);items.addLayout(row)
                 def remove(checked=False,r=record,b=button):
                     if QMessageBox.question(dialog,'Supprimer cet identifiant ?',r['origin']+'\n'+r['username'])==QMessageBox.StandardButton.Yes:self.vault.delete(r['origin'],r['username']);b.setEnabled(False);b.setText('Supprimé')
                 button.clicked.connect(remove)
@@ -890,6 +1034,7 @@ class Browser(Omnibox,Features,QMainWindow):
         # address field is still this window's selected input.
         address_selected = self.address.hasFocus() or self.focusWidget() is self.address
         editing_address = address_selected and self.address.text() != self._displayed_address
+        if hasattr(self,'streamer_text'):display=self.streamer_text(display)
         if force or not editing_address:
             self._displayed_address = display
             if self.address.text() != display:
@@ -913,9 +1058,12 @@ class Browser(Omnibox,Features,QMainWindow):
             view._nova_suspended=False;self.pause_view(view)
         url=view.url().toString()
         if not self.private and url.startswith(('https://','http://')) and not (self.search and url.startswith(self.search.base)):
-            self.data['history']=([{'title':view.title(),'url':url}]+[entry for entry in self.data['history'] if entry.get('url')!=url])[:300];self.schedule_save()
+            self.data['history']=([{'title':view.title(),'url':url,'time':int(time.time())}]+[entry for entry in self.data['history'] if entry.get('url')!=url])[:300];self.schedule_save()
         self.statusBar().showMessage('Prêt',2000)
         if isinstance(view,QWebEngineView):self.detect_installable(view)
+        if isinstance(view,QWebEngineView) and view is self.current():self.check_unsupported(view);self.offer_translation(view);self.cloud_room_page(view)
+        if hasattr(self,'cloud_schedule_tabs'):self.cloud_schedule_tabs()
+        if isinstance(view,QWebEngineView) and hasattr(self,'capture_preview'):QTimer.singleShot(1500,lambda v=view:self.capture_preview(v) if v is self.current() else None)
         if self.current() is view:
             self.sync()
             self.animate_page_arrival()
@@ -937,12 +1085,14 @@ class Browser(Omnibox,Features,QMainWindow):
             self.data['bookmarks'].append({'title':self.current().title(),'url':url}); self.save()
             self.updater.notify('Ajouté aux favoris',self.current().title() or url,symbol='star')
         self.refresh_address_actions()
+        if hasattr(self,'refresh_bookmarks_bar'):self.refresh_bookmarks_bar()
     def download(self,item):
         if self._private_locked:item.cancel();return
-        path,_=QFileDialog.getSaveFileName(self,'Enregistrer le téléchargement',str(Path.home()/'Downloads'/Path(item.downloadFileName()).name))
+        automatic=getattr(self,'_auto_download_paths',{}).pop(item.url().toString(),None)
+        path=automatic or QFileDialog.getSaveFileName(self,'Enregistrer le téléchargement',str(Path.home()/'Downloads'/Path(item.downloadFileName()).name))[0]
         if not path or not self.allow_download(Path(path).name,item.url().toString()): item.cancel(); return
         item.setDownloadDirectory(str(Path(path).parent)); item.setDownloadFileName(Path(path).name); item.accept()
-        self.download_panel.add(item,path);self.downloads_menu()
+        self.download_panel.add(item,path);self.downloads_menu();self.remember_download(item,path)
         self.download_records.append(Path(path).name)
         item.stateChanged.connect(lambda state:self.statusBar().showMessage(f'Téléchargement : {item.downloadFileName()} · {state.name}'))
     def menu(self):
@@ -965,7 +1115,11 @@ class Browser(Omnibox,Features,QMainWindow):
         if not self._closing_window:
             if any(not self.confirm_close(self.tabs.widget(i)) for i in range(self.tabs.count())):event.ignore();return
             self._closing_window=True
+            if not self.private and hasattr(self,'updater') and getattr(self.updater,'install_on_exit',False):
+                others=[w for w in QApplication.topLevelWidgets() if isinstance(w,Browser) and w is not self and w.isVisible() and not w.private]
+                if not others:self.updater.install(no_restart=True)
         if hasattr(self,'yoru'):self.yoru.disconnect()
+        if hasattr(self,'clean_exit'):self.clean_exit()
         if getattr(self,"floating",None):self.floating.close()
         if hasattr(self,'extension_panel'):self.extension_panel.hide();self.extension_panel.stop_service()
         self.download_panel.stop_retained()
@@ -991,7 +1145,18 @@ class Browser(Omnibox,Features,QMainWindow):
             self.data.clear();self.grants.clear();self.events.clear();self.profile.deleteLater();self.deleteLater()
 
 
+def apply_saved_scale():
+    """Point 6: interface size, read before Qt starts (QT_SCALE_FACTOR)."""
+    if '--smoke-test' in sys.argv or os.environ.get('QT_SCALE_FACTOR'):return
+    try:
+        base=Path(os.environ.get('LOCALAPPDATA',''))/'NovaBrowser'/'NovaBrowser'/'settings.json'
+        value=int(json.loads(base.read_text(encoding='utf-8')).get('preferences',{}).get('ui_scale',100))
+        if value in (90,110,125,150):os.environ['QT_SCALE_FACTOR']=str(value/100)
+    except (OSError,ValueError,TypeError,AttributeError):pass
+
 if __name__=='__main__':
+    apply_saved_scale()
+    startup_flags()
     yoru_preview='--yoru-preview' in sys.argv or (getattr(sys,'frozen',False) and Path(sys.executable).stem=='NovaYoru')
     app=QApplication(sys.argv); app.setApplicationName('NovaBrowserSmoke-'+uuid.uuid4().hex if '--smoke-test' in sys.argv else 'NovaYoruPreview' if yoru_preview else 'NovaBrowser'); app.setOrganizationName('NovaBrowser')
     external_url=next((value for value in sys.argv[1:] if QUrl(value).scheme() in ('http','https') and QUrl(value).host()),'')

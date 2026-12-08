@@ -4,7 +4,8 @@
     [Parameter(Mandatory=$true)][string]$InstallPath,
     [Parameter(Mandatory=$true)][int]$ParentPid,
     [Parameter(Mandatory=$true)][string]$Version,
-    [Parameter(Mandatory=$true)][string]$StatePath
+    [Parameter(Mandatory=$true)][string]$StatePath,
+    [switch]$NoRestart
 )
 $ErrorActionPreference='Stop'
 $installFull=[IO.Path]::GetFullPath($InstallPath).TrimEnd('\')
@@ -73,7 +74,7 @@ try {
     Move-UpdateDirectory $stageFull $installFull
     $newInstalled=$true
     Save-Result $true ('Nova '+$Version+' est installé. Vos données ont été conservées.')
-    Start-Process -FilePath (Join-Path $installFull 'Nova.exe') -WorkingDirectory $installFull
+    if (-not $NoRestart) { Start-Process -FilePath (Join-Path $installFull 'Nova.exe') -WorkingDirectory $installFull }
     # The previous installation is intentionally retained as a rollback backup.
 } catch {
     $message=$_.Exception.Message
@@ -83,6 +84,6 @@ try {
     Save-Result $false ('Installation interrompue : '+$message)
     $restart=Join-Path $installFull 'Nova.exe'
     if (-not (Test-Path -LiteralPath $restart)) { $restart=Join-Path $installFull 'NovaBrowser.exe' }
-    if (Test-Path -LiteralPath $restart) { Start-Process -FilePath $restart -WorkingDirectory $installFull }
+    if (-not $NoRestart -and (Test-Path -LiteralPath $restart)) { Start-Process -FilePath $restart -WorkingDirectory $installFull }
     exit 1
 }

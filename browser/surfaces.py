@@ -7,7 +7,10 @@ class RoundedFrame(QFrame):
     def __init__(self,parent=None,flags=Qt.WindowType.Widget):
         super().__init__(parent,flags);self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground,True)
     def paintEvent(self,event):
-        painter=QPainter(self);painter.setRenderHint(QPainter.RenderHint.Antialiasing);painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Source);painter.fillRect(self.rect(),Qt.GlobalColor.transparent);painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver);painter.setPen(QColor('#3a3a42'));painter.setBrush(QColor(getattr(self,'popup_color','#19191d')));painter.drawRoundedRect(self.rect().adjusted(0,0,-1,-1),16,16)
+        painter=QPainter(self);painter.setRenderHint(QPainter.RenderHint.Antialiasing);painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Source);painter.fillRect(self.rect(),Qt.GlobalColor.transparent);painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver);private=bool(getattr(self.window().parentWidget(),'private',False)) if self.window().parentWidget() else False
+        from ui import ink
+        owner=self.window().parentWidget()
+        painter.setPen(QColor('#3a3a42') if private else ink(owner,'#34254a'));painter.setBrush(QColor(getattr(self,'popup_color','#19191d')) if private else ink(owner,getattr(self,'popup_color','#17111f')));painter.drawRoundedRect(self.rect().adjusted(0,0,-1,-1),16,16)
 
 class RoundedPopupFilter(QObject):
     def __init__(self,widget,radius):super().__init__(widget);self.radius=radius

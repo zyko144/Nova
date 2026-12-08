@@ -18,6 +18,12 @@ def profiles():
                 if p.is_dir() and (p.name=='Default' or p.name.startswith('Profile ')) and ((p/'Bookmarks').exists() or (p/'History').exists()):items.append((name+' · '+('Profil par défaut' if p.name=='Default' else p.name.replace('Profile ','Profil ')),p))
     root=roaming/'Opera Software/Opera Stable'
     if root.is_dir():items.append(('Opera',root))
+    root=roaming/'Opera Software/Opera GX Stable'
+    if root.is_dir():items.append(('Opera GX',root))
+    for name,base in [('Vivaldi',local/'Vivaldi/User Data'),('Chromium',local/'Chromium/User Data')]:
+        if base.is_dir():
+            for p in base.iterdir():
+                if p.is_dir() and (p.name=='Default' or p.name.startswith('Profile ')) and ((p/'Bookmarks').exists() or (p/'History').exists()):items.append((name+' · '+('Profil par défaut' if p.name=='Default' else p.name),p))
     root=roaming/'Mozilla/Firefox/Profiles'
     if root.is_dir():
         for path in root.iterdir():

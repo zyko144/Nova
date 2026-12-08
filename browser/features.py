@@ -3,7 +3,7 @@ import json,time,tempfile,shutil
 from pathlib import Path
 from urllib.parse import quote,urlsplit
 from PySide6.QtCore import Qt,QTimer,QUrl,QEvent,QSize,QByteArray,QRectF
-from PySide6.QtGui import QAction,QKeySequence,QIcon,QPixmap,QPainter,QColor
+from PySide6.QtGui import QAction,QKeySequence,QIcon,QPixmap,QPainter,QColor,QPen
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (QApplication,QLabel,QPushButton,QPlainTextEdit,QHBoxLayout,QVBoxLayout,QWidget,QMenu,QFileDialog,QTableWidget,QTableWidgetItem,QHeaderView)
 from PySide6.QtWebEngineCore import QWebEnginePage
@@ -19,11 +19,16 @@ class ShieldHalo(NeonSurface):
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self.setGeometry(button.rect())
 
+    def showEvent(self,event):
+        # Static outline: no rotating light.
+        QWidget.showEvent(self,event)
+
     def paintEvent(self,event):
         painter=QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         outline=QRectF(self.rect()).adjusted(3,3,-3,-3)
-        painter.setPen(self.neon_pen(outline.center(),1.2))
+        from glow import accent,tint
+        painter.setPen(QPen(tint(accent(self.browser),90),1.1))
         painter.drawRoundedRect(outline,9,9)
 
 
@@ -49,7 +54,7 @@ class Features:
         self.capture_indicator=QLabel();self.capture_indicator.setStyleSheet('color:#eee;background:#333;border-radius:8px;padding:4px 9px;font-size:11px');self.capture_indicator.hide();self.bar.addWidget(self.capture_indicator)
         if self.private:
             self.setWindowTitle('Nova · Navigation privée');self.private_theme();badge=QLabel('Navigation privée');badge.setStyleSheet('color:#ccc;font-size:11px;padding:3px 8px;background:#252525;border-radius:9px');self.bar.addWidget(badge)
-        for key,cb in [('Ctrl+Shift+N',self.private_window),('Ctrl+Shift+S',self.capture_page),('Ctrl+Shift+M',self.toggle_mute),('Ctrl+Shift+F',self.toggle_focus),('Ctrl+Shift+P',self.toggle_presentation)]:
+        for key,cb in [('Ctrl+Shift+N',self.private_window),('Ctrl+Shift+S',self.capture_page),('Ctrl+Shift+M',self.toggle_mute),('Ctrl+Shift+F',self.toggle_focus),('Ctrl+Shift+P',self.toggle_full_presentation)]:
             a=QAction(self);a.setShortcut(QKeySequence(key));a.triggered.connect(cb);self.addAction(a)
         self.top_tabs.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu);self.top_tabs.customContextMenuRequested.connect(self.tab_menu)
         self.preview_timer=QTimer(self);self.preview_timer.setSingleShot(True);self.preview_timer.setInterval(600);self.preview_timer.timeout.connect(self.show_tab_preview);self.hover_index=-1;self.preview_popup=None
@@ -81,7 +86,8 @@ class Features:
             from private_home import render_private
             return render_private()
         from design import render_home
-        return render_home(self.data)
+        from ui import styled
+        return styled(render_home(self.data),self)
     def private_window(self,url=None,isolated=False):
         from private_access import PrivateAccess
         if not PrivateAccess(self).request():return
@@ -215,12 +221,13 @@ class Features:
     def capture_page(self):
         if self._private_locked:return
         view=self.current();d=NovaDialog(self,'Capturer la page','Choisissez la zone et le format.');mode=[]
-        for title,key in [('Page visible · PNG','visible'),('Sélectionner une zone · PNG','region'),('Page complète · PDF','pdf')]:
+        for title,key in [('Page visible · PNG','visible'),('Sélectionner une zone · PNG','region'),('Annoter une capture · PNG','annotate'),('Page complète · PDF','pdf')]:
             b=QPushButton(title);b.clicked.connect(lambda checked=False,k=key:(mode.append(k),d.accept()));d.body.addWidget(b,0,Qt.AlignmentFlag.AlignLeft)
         if d.exec()!=d.DialogCode.Accepted or not mode:return
         kind=mode[0];extension='pdf' if kind=='pdf' else 'png';path,_=QFileDialog.getSaveFileName(self,'Enregistrer la capture',str(Path.home()/'Pictures'/('Nova-capture.'+extension)),('Document PDF (*.pdf)' if kind=='pdf' else 'Image PNG (*.png)'))
         if not path:return
         if isinstance(view,MediaView):
+            if kind=='annotate':kind='visible'
             view._capture_target=(path,kind)
             view.send('capture',json.dumps({'path':path,'mode':kind}));return
         if kind=='pdf' and isinstance(view,QWebEngineView):view.page().printToPdf(path)
@@ -230,6 +237,11 @@ class Features:
             from capture import RegionCapture
             d=RegionCapture(self,pixmap);d.move(view.mapToGlobal(view.rect().topLeft()))
             if d.exec()!=d.DialogCode.Accepted:return
+            pixmap=d.result_pixmap
+        if mode=='annotate':
+            from annotate import AnnotateDialog
+            d=AnnotateDialog(self,pixmap)
+            if d.exec()!=d.DialogCode.Accepted or d.result_pixmap is None:return
             pixmap=d.result_pixmap
         if not pixmap.save(path,'PNG'):NovaMessage.information(self,'Capture','Impossible d’enregistrer cette capture.')
     def native_security(self,view,data):
@@ -242,7 +254,7 @@ class Features:
         if kind=='site-notification':
             ident=str(data.get('id',''));origin=str(data.get('origin',''));key=(view,ident)
             def clicked():view.send('notification-result',json.dumps({'id':ident,'action':'click'}))
-            toast=self.updater.notify(str(data.get('title','Notification'))[:160],host_of(origin)+'\n'+str(data.get('body',''))[:700],clicked,action_text='Ouvrir',symbol='info',silent=bool(data.get('silent')))
+            toast=self.updater.notify(str(data.get('title','Notification'))[:160] if not getattr(self,'streamer',False) else 'Notification',host_of(origin)+'\n'+(str(data.get('body',''))[:700] if not getattr(self,'streamer',False) else 'Contenu masqué (mode streamer)'),clicked,action_text='Ouvrir',symbol='info',silent=bool(data.get('silent')))
             if toast:
                 self._site_toasts=getattr(self,'_site_toasts',{});self._site_toasts[key]=toast
                 def closed():
@@ -291,9 +303,17 @@ class Features:
     def popup_request(self,view,request):
         if self._private_locked:return
         url=request.requestedUrl()
-        if not request.isUserInitiated() or (not url.isEmpty() and url.toString()!='about:blank'
-                                             and url.scheme() not in ('https','http')):
-            self.local_event(view,'Fenêtre automatique ou adresse non prise en charge bloquée')
+        if not url.isEmpty() and url.toString()!='about:blank' and url.scheme() not in ('https','http'):
+            if self.external_scheme(url):self.open_external(QUrl(url),view)
+            else:self.local_event(view,'Adresse non prise en charge bloquée')
+            return
+        if not request.isUserInitiated() and view is not self.current():
+            # Background tabs may not open windows on their own; offer it instead
+            # of dropping it silently.
+            self.local_event(view,'Fenêtre automatique bloquée')
+            if not url.isEmpty() and url.toString()!='about:blank':
+                target=QUrl(url)
+                self.updater.notify('Fenêtre bloquée',host_of(view.url().toString())+' veut ouvrir '+host_of(target.toString()),lambda:self.new_tab(target),action_text='Ouvrir',symbol='shield')
             return
         open_popups=sum(getattr(self.tabs.widget(index),'_popup_opener',None) is view
                         for index in range(self.tabs.count()))
@@ -326,7 +346,7 @@ class Features:
         return {'AudioCapture':'microphone','MediaAudioCapture':'microphone','VideoCapture':'camera','MediaVideoCapture':'camera','MediaAudioVideoCapture':'camera_microphone','Geolocation':'location','Notifications':'notifications'}.get(kind,kind)
     def present_site_notification(self,notification):
         if self._private_locked or self.presentation:notification.close();return
-        toast=self.updater.notify(notification.title()[:160],notification.origin().host()+'\n'+notification.message()[:700],notification.click,action_text='Ouvrir',symbol='info')
+        toast=self.updater.notify(notification.title()[:160] if not getattr(self,'streamer',False) else 'Notification',notification.origin().host()+'\n'+(notification.message()[:700] if not getattr(self,'streamer',False) else 'Contenu masqué (mode streamer)'),notification.click,action_text='Ouvrir',symbol='info')
         if toast:
             toast._web_notification=notification;notification.show();toast.closed.connect(notification.close);notification.closed.connect(toast.close)
         else:notification.close()
@@ -367,14 +387,16 @@ class Features:
         active=[v for v in (self.tabs.widget(i) for i in range(self.tabs.count())) if getattr(v,'_capture_audio',False) or getattr(v,'_capture_video',False)]
         self.capture_indicator.setText('● Micro / caméra · '+', '.join(host_of(v.url().toString()) for v in active)[:70]);self.capture_indicator.setVisible(bool(active))
     def confirm_close(self,view):
-        return not getattr(view,'_dirty',False) or NovaMessage.question(self,'Texte non envoyé','Cet onglet contient du texte saisi dans un formulaire. Fermer et perdre cette saisie ?')==NovaMessage.StandardButton.Yes
+        """Tabs and windows close immediately, without an unsent-text prompt."""
+        return True
     def build_site_panel(self):
         from surfaces import RoundedFrame
         from PySide6.QtWidgets import QFrame
         from main import icon
         from ui import monochrome
         view=self.current();url=view.url().toString();host=host_of(url) if view.url().scheme() in ('http','https') else ''
-        d=RoundedFrame(self,Qt.WindowType.Popup|Qt.WindowType.FramelessWindowHint);d.setObjectName('sitePanel');d.setFixedWidth(326);d.setStyleSheet('QFrame#sitePanel{background:#19191d;border:1px solid #3a3a41;border-radius:11px}QLabel{color:#a5a5af;border:0;background:transparent;font-size:12px}QPushButton{background:transparent;border:0;border-radius:6px;color:#dddddf;text-align:left;padding:10px 5px;font-size:12px}QPushButton:hover{background:#2b2b31}QPushButton#more{text-align:center;color:#b3b3be;font-size:11px}')
+        d=RoundedFrame(self,Qt.WindowType.Popup|Qt.WindowType.FramelessWindowHint);d.setObjectName('sitePanel');d.setFixedWidth(326);d.setStyleSheet(('QFrame#sitePanel{background:#19191d;border:1px solid #3a3a41;border-radius:14px}' if self.private else 'QFrame#sitePanel{background:#17111f;border:1px solid #34254a;border-radius:14px}')+'QLabel{color:#a5a5af;border:0;background:transparent;font-size:12px}QPushButton{background:transparent;border:0;border-radius:6px;color:#dddddf;text-align:left;padding:10px 5px;font-size:12px}QPushButton:hover{background:#2b2b31}QPushButton#more{text-align:center;color:#b3b3be;font-size:11px}')
+        d.setStyleSheet(__import__('ui').styled(d.styleSheet(),self))
         layout=QVBoxLayout(d);layout.setContentsMargins(17,16,17,10);layout.setSpacing(2);domain=QLabel(host or 'Page Nova');domain.setTextFormat(Qt.TextFormat.PlainText);domain.setWordWrap(True);domain.setStyleSheet('font-size:15px;font-weight:600;color:#ececef;padding-bottom:4px');layout.addWidget(domain)
         status=QLabel(('Connexion chiffrée · HTTPS' if getattr(view,'_load_ok',None) is True else 'HTTPS · Connexion non confirmée') if url.startswith('https://') else 'Page interne de Nova' if not host else 'Connexion non chiffrée · HTTP');layout.addWidget(status);layout.addSpacing(10)
         def separator():

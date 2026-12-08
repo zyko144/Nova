@@ -78,7 +78,15 @@ class NovaMenu(QMenu):
     def __init__(self,parent=None,title=''):
         super().__init__(title,parent);round_popup(self,14);self.setMinimumWidth(286);self.setFont(QFont('Segoe UI',10));self.setCursor(Qt.CursorShape.ArrowCursor)
         self._menu_style=MenuStyle(QStyleFactory.create(QApplication.style().objectName()));self._menu_style.setParent(self);self.setStyle(self._menu_style)
-        self.setStyleSheet('QMenu{background:#19191d;color:#dedee5;border:1px solid #393940;border-radius:14px;padding:6px}QMenu::item{padding:9px 13px;margin:1px 2px;border-radius:6px}QMenu::item:selected{background:#303037;color:#f1f1f4}QMenu::item:disabled{color:#71717c}QMenu::separator{height:1px;background:#33333b;margin:6px 10px}QMenu::icon{padding:0;margin-left:5px}QMenu::right-arrow{width:7px;height:10px}')
+        menu_style=('QMenu{background:#19191d;color:#dedee5;border:1px solid #393940;border-radius:14px;padding:6px}QMenu::item{padding:9px 13px;margin:1px 2px;border-radius:6px}QMenu::item:selected{background:#303037;color:#f1f1f4}QMenu::item:disabled{color:#71717c}QMenu::separator{height:1px;background:#33333b;margin:6px 10px}QMenu::icon{padding:0;margin-left:5px}QMenu::right-arrow{width:7px;height:10px}')
+        owner=parent
+        while owner is not None and not hasattr(owner,'private'):owner=owner.parentWidget() if hasattr(owner,'parentWidget') else None
+        self._owner=owner
+        if not getattr(owner,'private',False):
+            menu_style=menu_style.replace('#19191d','#17111f').replace('#393940','#34254a').replace('#303037','rgba(147,56,255,0.22)').replace('#33333b','#2a2038').replace('#dedee5','#ece4f8').replace('#92929f','#9d8fb6').replace('#f1f1f4','#ffffff').replace('#71717c','#6f6584')
+            from ui import styled
+            menu_style=styled(menu_style,owner)
+        self.setStyleSheet(menu_style)
     def showEvent(self,event):
         super().showEvent(event)
         from motion import fade_popup
@@ -86,14 +94,52 @@ class NovaMenu(QMenu):
         while owner is not None and not hasattr(owner,'data'):owner=owner.parentWidget()
         fade_popup(self,owner,duration=135)
     def section(self,title):
-        label=QLabel(title);label.setTextFormat(Qt.TextFormat.PlainText);label.setStyleSheet('QLabel{background:transparent;color:#92929f;font-size:11px;font-weight:500;padding:10px 12px 4px}');action=QWidgetAction(self);action.setDefaultWidget(label);action.setEnabled(False);self.addAction(action);return action
+        label=QLabel(title);label.setTextFormat(Qt.TextFormat.PlainText);label.setStyleSheet(__import__('ui').styled('QLabel{background:transparent;color:#9d8fb6;font-size:11px;font-weight:500;padding:10px 12px 4px}',getattr(self,'_owner',None)));action=QWidgetAction(self);action.setDefaultWidget(label);action.setEnabled(False);self.addAction(action);return action
     def entry(self,title,symbol,callback=None,shortcut='',enabled=True):
         label=' '.join(title.split()).replace('&','&&')+('\t'+shortcut if shortcut else '')
-        action=self.addAction(menu_icon(symbol),label);action.setEnabled(enabled);action.setIconVisibleInMenu(True)
+        owner=getattr(self,'_owner',None)
+        color=__import__('ui').ink(owner,'#d6cbe9').name() if owner is not None and not getattr(owner,'private',False) else '#c9c9d2'
+        action=self.addAction(menu_icon(symbol,22,color),label);action.setEnabled(enabled);action.setIconVisibleInMenu(True)
         if callback:action.triggered.connect(lambda checked=False:callback())
         return action
     def submenu(self,title,symbol):
-        menu=NovaMenu(self,title);menu.setIcon(menu_icon(symbol));self.addMenu(menu);return menu
+        menu=NovaMenu(self,title);owner=getattr(self,'_owner',None)
+        color=__import__('ui').ink(owner,'#d6cbe9').name() if owner is not None and not getattr(owner,'private',False) else '#c9c9d2'
+        menu.setIcon(menu_icon(symbol,22,color));self.addMenu(menu);return menu
+
+def day_label(stamp):
+    """Point 47: history grouped by day."""
+    import time
+    if not stamp:return 'Plus tôt'
+    today=time.localtime();day=time.localtime(stamp)
+    delta=(time.mktime((today.tm_year,today.tm_mon,today.tm_mday,0,0,0,0,0,-1))-time.mktime((day.tm_year,day.tm_mon,day.tm_mday,0,0,0,0,0,-1)))//86400
+    return 'Aujourd’hui' if delta<=0 else 'Hier' if delta==1 else 'Cette semaine' if delta<7 else 'Plus tôt'
+
+def fill_list_menu(b,sub,data_key):
+    """Point 18: a search field at the top of Favoris / Historique."""
+    from PySide6.QtWidgets import QLineEdit,QWidgetAction
+    from urllib.parse import urlsplit
+    field=QLineEdit();field.setPlaceholderText('Rechercher…');field.setClearButtonEnabled(True)
+    field.setStyleSheet(__import__('ui').styled('QLineEdit{background:#100b1a;color:#ece4f8;border:1px solid #33244a;border-radius:9px;padding:7px 10px;margin:4px 6px 6px 6px;font-size:13px}QLineEdit:focus{border-color:#9b6cf0}',b))
+    holder=QWidgetAction(sub);holder.setDefaultWidget(field);sub.addAction(holder)
+    entries=[]
+    items=b.data[data_key][:150]
+    current=None
+    for item in items:
+        if data_key=='history':
+            label=day_label(item.get('time'))
+            if label!=current:current=label;entries.append((sub.section(label),''))
+        text=(item.get('title') or item['url'])[:55]
+        action=sub.entry(text+'  ·  '+urlsplit(item['url']).netloc,'page',lambda url=item['url']:b.new_tab(QUrl(url)))
+        entries.append((action,(text+' '+item['url']).casefold()))
+    if not items:sub.entry('Aucun élément','page',enabled=False)
+    def filter_entries(value):
+        query=value.casefold().strip()
+        for action,haystack in entries:
+            if haystack:action.setVisible(not query or query in haystack)
+            else:action.setVisible(not query)
+    field.textChanged.connect(filter_entries)
+    sub.aboutToShow.connect(lambda:field.setFocus())
 
 def build_main_menu(browser):
     b=browser;menu=NovaMenu(b);menu.setMinimumWidth(326)
@@ -104,15 +150,17 @@ def build_main_menu(browser):
     if not b.presentation:
         for title,data_key,symbol in [('Favoris','bookmarks','star'),('Historique','history','history')]:
             sub=menu.submenu(title,symbol)
-            for item in b.data[data_key][:40]:sub.entry(item['title'][:55] or item['url'],'page',lambda url=item['url']:b.new_tab(QUrl(url)))
-            if not b.data[data_key]:sub.entry('Aucun élément','page',enabled=False)
+            fill_list_menu(b,sub,data_key)
     menu.section('Outils')
     if hasattr(b,'yoru'):menu.entry('YORU · Regarder ensemble','video',b.yoru.show,'Ctrl+Maj+Y')
     page=menu.submenu('Outils de la page','page')
     for title,symbol,callback,shortcut in [('Traduire en français','translate',b.translate_french,''),('Capturer la page','capture',b.capture_page,'Ctrl+Maj+S'),('Bloc-notes','notes',b.notes,''),('Lecteur flottant','video',b.floating_player,''),('Couper / réactiver le son','sound',b.toggle_mute,'Ctrl+Maj+M')]:page.entry(title,symbol,callback,shortcut)
+    more_tools=menu.submenu('Plus d’outils','sparkle')
+    for title,symbol,callback,shortcut in [('Rechercher dans la page','search',b.find_in_page,'Ctrl+F'),('Écran partagé','tabs',b.open_split,''),('Ajouter à une collection','star',b.add_to_collection,''),('Mes collections','folder',b.show_collections,''),('Applis latérales','display',b.toggle_side_apps,'Ctrl+Maj+E'),('Palette de commandes','search',b.open_palette,'Ctrl+K'),('Pomodoro','focus',b.toggle_pomodoro,''),('Arrêter la co-navigation' if getattr(b,'cloud_room',None) else 'Co-navigation : partager ma page','link',b.cloud_toggle_room,'')]:more_tools.entry(title,symbol,callback,shortcut)
     display=menu.submenu('Affichage','display')
     display.entry('Quitter le mode concentration' if b.focus_mode else 'Mode concentration','focus',b.toggle_focus,'Ctrl+Maj+F')
-    display.entry('Quitter le mode présentation' if b.presentation else 'Mode présentation','display',b.toggle_presentation,'Ctrl+Maj+P')
+    display.entry('Quitter le mode présentation' if b.presentation else 'Mode présentation','display',b.toggle_full_presentation,'Ctrl+Maj+P')
+    display.entry('Quitter le mode streamer' if getattr(b,'streamer',False) else 'Mode streamer','private',b.toggle_streamer)
     display.entry('Quitter le plein écran' if b.isFullScreen() else 'Plein écran','max',b.toggle_browser_fullscreen,'F11')
     menu.entry('Activité des onglets','performance',b.resource_panel)
     if not b.private and not b.presentation:

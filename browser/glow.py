@@ -1,16 +1,16 @@
-"""Animated purple glows shared by the Nova chrome.
+"""Soft, static violet glows shared by the Nova chrome.
 
-Every animated surface repaints only while it is visible and while animations
-are allowed (Nova preference + Windows "show animations" setting). Private
-windows use a neutral grey glow.
+Style reference: clean dashboards (one large blurred light, thin borders,
+soft shadows, accent halo on primary buttons). No light travels across the
+interface; motion is limited to short fades in response to the user.
+Private windows use neutral grey.
 """
 import time
-from PySide6.QtCore import Qt,QTimer,QRectF,QPointF,QSize,QEvent,QObject
-from PySide6.QtGui import (QColor,QPainter,QPainterPath,QLinearGradient,QRadialGradient,
-    QConicalGradient,QPen,QBrush,QFont)
-from PySide6.QtWidgets import QWidget,QStyledItemDelegate,QStyle,QLabel
+from PySide6.QtCore import Qt,QRectF,QPointF,QSize,QEvent,QObject,QVariantAnimation,QEasingCurve
+from PySide6.QtGui import (QColor,QPainter,QPainterPath,QLinearGradient,QRadialGradient,QPen,QBrush,QFont)
+from ui import ink
+from PySide6.QtWidgets import QWidget,QStyledItemDelegate,QStyle,QLabel,QGraphicsDropShadowEffect
 
-FRAME_MS=33
 _motion_cache={}
 
 def animated(browser):
@@ -36,9 +36,6 @@ def tint(color,alpha):
 def lighter(color,amount=150):
     return QColor(color).lighter(amount)
 
-def phase(period=3.2,offset=0.0):
-    return ((time.monotonic()+offset)%period)/period
-
 def find_browser(widget):
     while widget is not None:
         if isinstance(getattr(widget,'data',None),dict) and hasattr(widget,'tabs'):return widget
@@ -47,175 +44,129 @@ def find_browser(widget):
         widget=widget.parentWidget()
     return None
 
-
-class Ticker(QObject):
-    """Drive repaints of one widget while it is shown and animations are on."""
-    def __init__(self,widget,browser=None,interval=FRAME_MS,region=None):
-        super().__init__(widget)
-        self.widget=widget;self.browser=browser;self.region=region
-        self.timer=QTimer(self);self.timer.setInterval(interval);self.timer.timeout.connect(self.tick)
-        widget.installEventFilter(self)
-        if widget.isVisible():self.start()
-    def owner(self):
-        return self.browser if self.browser is not None else find_browser(self.widget)
-    def start(self):
-        if animated(self.owner()):self.timer.start()
-    def stop(self):self.timer.stop()
-    def tick(self):
-        if not animated(self.owner()):self.timer.stop();self.widget.update();return
-        area=self.region() if self.region else None
-        if area is None:self.widget.update()
-        elif not area.isEmpty():self.widget.update(area.toAlignedRect() if isinstance(area,QRectF) else area)
-    def eventFilter(self,watched,event):
-        if watched is self.widget:
-            if event.type()==QEvent.Type.Show:self.start()
-            elif event.type()==QEvent.Type.Hide:self.stop()
-        return False
-
-
-def sweep_band(painter,rect,color,t,alpha=90,width_ratio=.45):
-    """A soft vertical band of light travelling left to right across rect."""
-    rect=QRectF(rect)
-    span=rect.width()*(1+width_ratio*2)
-    center=rect.left()-rect.width()*width_ratio+span*t
-    half=rect.width()*width_ratio/2
-    gradient=QLinearGradient(center-half,0,center+half,0)
-    gradient.setColorAt(0,tint(color,0));gradient.setColorAt(.5,tint(lighter(color,130),alpha));gradient.setColorAt(1,tint(color,0))
-    painter.fillRect(rect,QBrush(gradient))
-
-def blob(painter,center,radius,color,alpha=110):
+def blob(painter,center,radius,color,alpha=60):
+    """Large, very soft light (the equivalent of a blurred accent circle)."""
     gradient=QRadialGradient(QPointF(center),radius)
-    gradient.setColorAt(0,tint(lighter(color,125),alpha));gradient.setColorAt(.45,tint(color,alpha*.45));gradient.setColorAt(1,tint(color,0))
+    gradient.setColorAt(0,tint(color,alpha));gradient.setColorAt(.5,tint(color,alpha*.35));gradient.setColorAt(1,tint(color,0))
     painter.setPen(Qt.PenStyle.NoPen);painter.setBrush(QBrush(gradient))
     painter.drawEllipse(QPointF(center),radius,radius)
 
-def neon_pen(center,color,t,width=1.4,base=45):
-    gradient=QConicalGradient(QPointF(center),360*t)
-    bright=lighter(color,150)
-    gradient.setColorAt(0,tint(color,base));gradient.setColorAt(.08,tint(bright,235));gradient.setColorAt(.2,tint(color,90))
-    gradient.setColorAt(.5,tint(color,base));gradient.setColorAt(.58,tint(bright,160));gradient.setColorAt(.7,tint(color,base));gradient.setColorAt(1,tint(color,base))
-    return QPen(QBrush(gradient),width)
-
-def glowing_text(painter,rect,flags,text,color,glow,radius=1.2,alpha=70):
-    """Draw text with a soft halo behind the letters."""
+def glowing_text(painter,rect,flags,text,color,glow,radius=1.0,alpha=45):
+    """Text with a faint halo behind the letters."""
     painter.setPen(tint(glow,alpha))
     for dx,dy in ((-radius,0),(radius,0),(0,-radius),(0,radius)):
         painter.drawText(QRectF(rect).translated(dx,dy),flags,text)
     painter.setPen(color);painter.drawText(QRectF(rect),flags,text)
 
+def soft_halo(widget,browser,alpha=100,blur=22,offset=4):
+    """Accent halo under a widget (primary buttons), like a coloured box-shadow."""
+    effect=QGraphicsDropShadowEffect(widget)
+    effect.setColor(tint(accent(browser),alpha if not getattr(browser,'private',False) else alpha//3))
+    effect.setBlurRadius(blur);effect.setOffset(0,offset);widget.setGraphicsEffect(effect);return effect
 
-class GlowLine(QWidget):
-    """Thin line under the toolbar with a light travelling along it."""
-    def __init__(self,browser,parent=None):
-        super().__init__(parent);self.browser=browser
-        self.setFixedHeight(2);self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-        self.ticker=Ticker(self,browser,interval=40)
-    def paintEvent(self,event):
-        painter=QPainter(self);color=accent(self.browser);r=QRectF(self.rect())
-        painter.fillRect(r,tint(color,38))
-        t=phase(6.0) if self.ticker.timer.isActive() else .5
-        sweep_band(painter,r,color,t,alpha=210,width_ratio=.22)
-        sweep_band(painter,r,color,(t+.5)%1,alpha=90,width_ratio=.12)
+
+class Fade(QObject):
+    """0→1 value animated on hover / focus (short, user-triggered)."""
+    def __init__(self,target,browser,duration=160):
+        super().__init__(target);self.target=target;self.browser=browser;self.value=0.0
+        self.anim=QVariantAnimation(self);self.anim.setDuration(duration);self.anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self.anim.valueChanged.connect(self._set)
+    def _set(self,value):self.value=float(value);self.target.update()
+    def to(self,end):
+        if not animated(self.browser):self.anim.stop();self._set(end);return
+        self.anim.stop();self.anim.setStartValue(self.value);self.anim.setEndValue(float(end));self.anim.start()
 
 
 class AddressGlow(QWidget):
-    """Animated neon outline drawn over the address field while it has focus."""
+    """Static accent outline + soft halo on the address field while it has focus."""
     def __init__(self,field,browser):
         super().__init__(field);self.field=field;self.browser=browser
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-        self.timer=QTimer(self);self.timer.setInterval(FRAME_MS);self.timer.timeout.connect(self.update)
+        self.fade=Fade(self,browser,180)
         field.installEventFilter(self);self.setGeometry(field.rect());self.raise_()
     def eventFilter(self,watched,event):
         kind=event.type()
         if kind==QEvent.Type.Resize:self.setGeometry(self.field.rect())
-        elif kind==QEvent.Type.FocusIn:
-            if animated(self.browser):self.timer.start()
-            self.update()
-        elif kind==QEvent.Type.FocusOut:self.timer.stop();self.update()
+        elif kind==QEvent.Type.FocusIn:self.fade.to(1)
+        elif kind==QEvent.Type.FocusOut:self.fade.to(0)
         elif kind in (QEvent.Type.Enter,QEvent.Type.Leave):self.update()
         return False
     def paintEvent(self,event):
         painter=QPainter(self);painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        color=accent(self.browser);r=QRectF(self.rect()).adjusted(1,1,-1,-1);radius=r.height()/2
-        if self.field.hasFocus():
-            t=phase(3.6) if self.timer.isActive() else .2
-            painter.setPen(QPen(tint(color,60),4));painter.setBrush(Qt.BrushStyle.NoBrush);painter.drawRoundedRect(r.adjusted(1,1,-1,-1),radius,radius)
-            painter.setPen(neon_pen(r.center(),color,t,1.6,70));painter.drawRoundedRect(r,radius,radius)
+        color=accent(self.browser);r=QRectF(self.rect()).adjusted(1,1,-1,-1);radius=r.height()/2;v=self.fade.value
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        if v>0:
+            painter.setPen(QPen(tint(color,40*v),4));painter.drawRoundedRect(r.adjusted(1,1,-1,-1),radius,radius)
+            painter.setPen(QPen(tint(lighter(color,120),190*v),1.2));painter.drawRoundedRect(r,radius,radius)
         elif self.field.underMouse():
-            painter.setPen(QPen(tint(color,70),1));painter.drawRoundedRect(r,radius,radius)
+            painter.setPen(QPen(tint(color,60),1));painter.drawRoundedRect(r,radius,radius)
 
 
 class GlowNavDelegate(QStyledItemDelegate):
-    """Settings navigation: highlight flush with the left edge, text kept indented,
-    larger labels and a purple light passing behind the selected label."""
+    """Settings navigation: highlight flush with the left edge, text kept
+    indented, larger labels, a soft static light behind the selected label."""
     ROW=46
     def __init__(self,view,browser):
         super().__init__(view);self.view=view;self.browser=browser
         view.setMouseTracking(True)
-        self.ticker=Ticker(view.viewport(),browser,region=self.selected_rect)
-    def selected_rect(self):
-        row=self.view.currentRow()
-        if row<0:return QRectF()
-        return QRectF(self.view.visualItemRect(self.view.item(row)))
     def sizeHint(self,option,index):return QSize(option.rect.width() or 220,self.ROW)
     def paint(self,painter,option,index):
         painter.save();painter.setRenderHint(QPainter.RenderHint.Antialiasing);painter.setRenderHint(QPainter.RenderHint.TextAntialiasing)
         private=getattr(self.browser,'private',False);color=accent(self.browser)
         rect=QRectF(option.rect);selected=bool(option.state&QStyle.StateFlag.State_Selected);hover=bool(option.state&QStyle.StateFlag.State_MouseOver)
         pill=QRectF(rect.left()-20,rect.top()+3,rect.width()+20-10,rect.height()-6)
-        path=QPainterPath();path.addRoundedRect(pill,13,13)
+        path=QPainterPath();path.addRoundedRect(pill,12,12)
         if selected:
             painter.setClipPath(path)
             fill=QLinearGradient(pill.topLeft(),pill.topRight())
-            fill.setColorAt(0,tint(color,95));fill.setColorAt(.55,tint(color,38));fill.setColorAt(1,tint(color,18))
+            fill.setColorAt(0,tint(color,60));fill.setColorAt(1,tint(color,14))
             painter.fillPath(path,QBrush(fill))
-            if self.ticker.timer.isActive():
-                t=phase(3.4)
-                sweep_band(painter,pill,color,t,alpha=95,width_ratio=.4)
-                blob(painter,QPointF(rect.left()+56+(rect.width()-90)*t,rect.center().y()),rect.height()*.9,color,70)
-            else:blob(painter,QPointF(rect.left()+90,rect.center().y()),rect.height()*.9,color,55)
+            blob(painter,QPointF(rect.left()+110,rect.center().y()),rect.height()*1.4,color,38)
             painter.setClipping(False)
-            painter.setPen(QPen(tint(lighter(color,140),110),1));painter.setBrush(Qt.BrushStyle.NoBrush);painter.drawPath(path)
+            painter.setPen(QPen(tint(lighter(color,130),55),1));painter.setBrush(Qt.BrushStyle.NoBrush);painter.drawPath(path)
         elif hover:
-            painter.fillPath(path,tint(color,26))
+            painter.fillPath(path,tint(color,20))
         icon=index.data(Qt.ItemDataRole.DecorationRole)
         if icon is not None:
-            mode=icon.Mode.Normal
-            icon.paint(painter,QRectF(rect.left()+22,rect.center().y()-11,22,22).toRect(),Qt.AlignmentFlag.AlignCenter,mode)
+            icon.paint(painter,QRectF(rect.left()+22,rect.center().y()-11,22,22).toRect(),Qt.AlignmentFlag.AlignCenter)
         font=QFont('Segoe UI');font.setPixelSize(15);font.setWeight(QFont.Weight.DemiBold if selected else QFont.Weight.Normal);painter.setFont(font)
         label=str(index.data(Qt.ItemDataRole.DisplayRole) or '')
         textRect=QRectF(rect.left()+56,rect.top(),rect.width()-70,rect.height())
         label=painter.fontMetrics().elidedText(label,Qt.TextElideMode.ElideRight,int(textRect.width()))
         flags=Qt.AlignmentFlag.AlignVCenter|Qt.AlignmentFlag.AlignLeft
-        if selected:glowing_text(painter,textRect,flags,label,QColor('#ffffff'),lighter(color,140),1.3,80)
+        if selected:glowing_text(painter,textRect,flags,label,ink(self.browser,'#ffffff'),lighter(color,140),1.0,45)
         else:
-            painter.setPen(QColor('#d8d8de' if private else ('#efe6fb' if hover else '#c7bcd8')));painter.drawText(textRect,flags,label)
+            painter.setPen(ink(self.browser,'#d8d8de' if private else ('#efe6fb' if hover else '#c3b8d4')));painter.drawText(textRect,flags,label)
         painter.restore()
 
 
 class GlowTitle(QLabel):
-    """Large page title with a purple light gliding behind the letters."""
+    """Large settings page title (plain)."""
     def __init__(self,text,browser,size=30,parent=None):
         super().__init__(text,parent);self.browser=browser;self.size=size
-        font=QFont('Segoe UI');font.setPixelSize(size);font.setWeight(QFont.Weight.DemiBold);self.title_font=font
-        self.setStyleSheet(f'font-size:{size}px;font-weight:600;background:transparent')
-        self.setMinimumHeight(int(size*1.6));self.ticker=Ticker(self,browser,interval=40)
-    def sizeHint(self):
-        from PySide6.QtGui import QFontMetrics
-        return QSize(QFontMetrics(self.title_font).horizontalAdvance(self.text())+40,int(self.size*1.6))
-    def minimumSizeHint(self):return QSize(120,int(self.size*1.6))
+        self.setStyleSheet(f'font-size:{size}px;font-weight:600;color:#fbf7ff;background:transparent')
+        self.setMinimumHeight(int(size*1.5))
+
+
+class PageLight(QWidget):
+    """One large, static, blurred accent light at the top of a page."""
+    def __init__(self,parent,browser):
+        super().__init__(parent);self.browser=browser
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        parent.installEventFilter(self);self.setGeometry(parent.rect());self.lower()
+    def eventFilter(self,watched,event):
+        if event.type()==QEvent.Type.Resize:self.setGeometry(self.parentWidget().rect());self.lower()
+        return False
     def paintEvent(self,event):
-        painter=QPainter(self);painter.setRenderHint(QPainter.RenderHint.Antialiasing);painter.setRenderHint(QPainter.RenderHint.TextAntialiasing)
-        color=accent(self.browser);painter.setFont(self.title_font)
-        width=min(self.width(),painter.fontMetrics().horizontalAdvance(self.text())+12)
-        t=phase(4.2) if self.ticker.timer.isActive() else .35
-        blob(painter,QPointF(width*t,self.height()/2),self.size*1.25,color,85)
-        blob(painter,QPointF(width*((t+.5)%1),self.height()/2),self.size*.8,lighter(color,120),45)
-        glowing_text(painter,QRectF(0,0,self.width(),self.height()),Qt.AlignmentFlag.AlignVCenter|Qt.AlignmentFlag.AlignLeft,self.text(),QColor('#fbf7ff'),lighter(color,140),1.4,75)
+        painter=QPainter(self);painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        color=accent(self.browser);w=self.width()
+        gradient=QRadialGradient(QPointF(w*.55,-120),max(420,w*.42))
+        gradient.setColorAt(0,tint(color,46 if not getattr(self.browser,'private',False) else 18));gradient.setColorAt(.55,tint(color,14));gradient.setColorAt(1,tint(color,0))
+        painter.fillRect(self.rect(),QBrush(gradient))
 
 
 class CardGlow(QObject):
-    """Soft animated halo around settings cards while the mouse is over them."""
+    """Settings cards: border brightens with a soft top light on hover (short fade)."""
     def __init__(self,frame,browser):
         super().__init__(frame);self.frame=frame;self.browser=browser
         frame.setAttribute(Qt.WidgetAttribute.WA_Hover,True);frame.installEventFilter(self)
@@ -229,17 +180,19 @@ class CardGlow(QObject):
 
 class _CardOverlay(QWidget):
     def __init__(self,frame,browser):
-        super().__init__(frame);self.browser=browser;self.active=False
+        super().__init__(frame);self.browser=browser
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents);self.setGeometry(frame.rect());self.hide()
-        self.timer=QTimer(self);self.timer.setInterval(40);self.timer.timeout.connect(self.update)
+        self.fade=Fade(self,browser,200);self.fade.anim.finished.connect(self._finished)
     def activate(self,on):
-        self.active=on
-        if on:
-            self.setGeometry(self.parentWidget().rect());self.show();self.raise_()
-            if animated(self.browser):self.timer.start()
-        else:self.timer.stop();self.hide()
+        if on:self.setGeometry(self.parentWidget().rect());self.show();self.raise_()
+        self.fade.to(1 if on else 0)
+        if not on and not animated(self.browser):self.hide()
+    def _finished(self):
+        if self.fade.value<=0.01:self.hide()
     def paintEvent(self,event):
         painter=QPainter(self);painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        color=accent(self.browser);r=QRectF(self.rect()).adjusted(1,1,-1,-1)
-        t=phase(4.5) if self.timer.isActive() else .1
-        painter.setPen(neon_pen(r.center(),color,t,1.3,55));painter.setBrush(Qt.BrushStyle.NoBrush);painter.drawRoundedRect(r,16,16)
+        color=accent(self.browser);r=QRectF(self.rect()).adjusted(1,1,-1,-1);v=self.fade.value
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(tint(lighter(color,120),110*v),1));painter.drawRoundedRect(r,16,16)
+        top=QLinearGradient(r.topLeft(),r.topRight());top.setColorAt(0,tint(color,0));top.setColorAt(.5,tint(lighter(color,150),140*v));top.setColorAt(1,tint(color,0))
+        painter.setPen(QPen(QBrush(top),1));painter.drawLine(QPointF(r.left()+24,r.top()+.5),QPointF(r.right()-24,r.top()+.5))
