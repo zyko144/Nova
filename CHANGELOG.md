@@ -1,3 +1,9 @@
+## 4.5.1 — Dernière version de Nova
+
+- Onglets verticaux, groupes d’onglets, collections et affichage côte à côte.
+- Mode optimisé, reprise après un arrêt et mises à jour à la fermeture.
+- Connexion à Nova en ligne et navigateur mobile compagnon.
+
 ## 4.5.0 — Style épuré, barre d’adresse et paramètres
 
 - Barre d’adresse façon Edge/Chrome : bouton « Installer ce site comme application » quand le site le propose (raccourci menu Démarrer et Bureau, désinstallation au même endroit), indicateur de zoom (Ctrl + / Ctrl - / Ctrl 0) et étoile des favoris qui se remplit (Ctrl+D pour ajouter ou retirer).
