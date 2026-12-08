@@ -134,9 +134,10 @@ from tabs_extra import Tabs
 from reliability import Reliability
 from protection_extra import Protection
 from features_extra import Extras
+from cloud import Cloud
 from security import upgrade_http,suspicious
 
-class Browser(Omnibox,Performance,Tabs,Reliability,Protection,Extras,Features,QMainWindow):
+class Browser(Omnibox,Performance,Tabs,Reliability,Protection,Extras,Cloud,Features,QMainWindow):
     searchStatus=Signal(str)
     preferenceChanged=Signal(str,object)
     def __init__(self,private=False,isolated=False):
@@ -278,6 +279,7 @@ class Browser(Omnibox,Performance,Tabs,Reliability,Protection,Extras,Features,QM
         self.init_protection()
         self.show_profile_color()
         self.init_extras()
+        self.init_cloud()
         QTimer.singleShot(0,self.start_session)
     def save(self):
         self._save_timer.stop()
@@ -904,6 +906,7 @@ class Browser(Omnibox,Performance,Tabs,Reliability,Protection,Extras,Features,QM
         elif view: view.page().deleteLater(); view.deleteLater()
         if not self.tabs.count(): self.new_tab()
         if hasattr(self,'schedule_vertical'):self.schedule_vertical()
+        if hasattr(self,'cloud_schedule_tabs'):self.cloud_schedule_tabs()
     def tab_loading(self,view,value):
         """Point 13: thin progress line drawn under the tab while a page loads."""
         view._load_progress=value
@@ -1058,7 +1061,8 @@ class Browser(Omnibox,Performance,Tabs,Reliability,Protection,Extras,Features,QM
             self.data['history']=([{'title':view.title(),'url':url,'time':int(time.time())}]+[entry for entry in self.data['history'] if entry.get('url')!=url])[:300];self.schedule_save()
         self.statusBar().showMessage('Prêt',2000)
         if isinstance(view,QWebEngineView):self.detect_installable(view)
-        if isinstance(view,QWebEngineView) and view is self.current():self.check_unsupported(view);self.offer_translation(view)
+        if isinstance(view,QWebEngineView) and view is self.current():self.check_unsupported(view);self.offer_translation(view);self.cloud_room_page(view)
+        if hasattr(self,'cloud_schedule_tabs'):self.cloud_schedule_tabs()
         if isinstance(view,QWebEngineView) and hasattr(self,'capture_preview'):QTimer.singleShot(1500,lambda v=view:self.capture_preview(v) if v is self.current() else None)
         if self.current() is view:
             self.sync()

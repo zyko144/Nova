@@ -1,0 +1,4 @@
+-- Applied to the Supabase project (checkcar) on 2026-12-08 as migration "nova_browser_cloud".
+-- nova_devices (devices + open tabs), nova_sent_links (phone -> PC links),
+-- nova_rooms + nova_room_state(room_id) (co-browsing), all protected by RLS (owner = auth.uid()).
+-- See the project's migration history for the exact SQL.

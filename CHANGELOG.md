@@ -34,6 +34,8 @@
 - Recherche dans la page (Ctrl+F, F3), capture annotée (crayon, flèche, cadre, flou, texte), Pomodoro, proposition de traduction des pages étrangères, lecteur flottant redimensionnable qui retient sa taille, import depuis Opera GX, Vivaldi et Chromium.
 - Écran partagé (deux sites dans un onglet), collections avec notes, applis latérales (WhatsApp, Discord, Messenger, Spotify, Claude, ChatGPT ; Ctrl+Maj+E), mode présentation plein écran, mode streamer.
 - Mascotte Nova sur les téléchargements terminés, lumière de l’accueil selon l’heure, extensions Nova (vos scripts .js avec @match, activables un par un).
+- Nova en ligne (Paramètres › Compte et démarrage) : compte, onglets visibles sur le téléphone, liens envoyés du téléphone ouverts sur le PC, co-navigation (votre page suivie en direct par lien).
+- Appli mobile Nova (https://nova-mobile-six.vercel.app, installable) : recherche façon Safari, envoi de liens au PC, onglets du PC, co-navigation et Yoru.
 - Tout respecte le réglage « Animations discrètes » et celui de Windows. Navigation privée en gris.
 
 ## 4.4.1 — Écran d’import natif

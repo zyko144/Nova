@@ -12,6 +12,7 @@ const ICONS = {
   video: '<rect x="3.8" y="6" width="16.4" height="12" rx="3"/><path d="M10.4 9.6v4.8l4-2.4Z"/>',
   out: '<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/>',
   pc: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+  search: '<circle cx="10.8" cy="10.8" r="6.3"/><path d="m15.5 15.5 4.5 4.5"/>',
 }
 
 function Logo() {
@@ -53,6 +54,46 @@ function Login() {
         <button className="link" onClick={() => setMode(mode === 'in' ? 'up' : 'in')}>{mode === 'in' ? 'Pas de compte ? Créer un compte' : 'Déjà un compte ? Se connecter'}</button>
       </div>
     </main>
+  )
+}
+
+const ENGINES = { Google: 'https://www.google.com/search?q=', DuckDuckGo: 'https://duckduckgo.com/?q=', Bing: 'https://www.bing.com/search?q=' }
+const SHORTCUTS = [['YouTube', 'https://m.youtube.com/'], ['Google', 'https://www.google.com/'], ['Twitch', 'https://m.twitch.tv/'], ['Netflix', 'https://www.netflix.com/'], ['Discord', 'https://discord.com/app'], ['Wikipédia', 'https://fr.wikipedia.org/'], ['Yoru', YORU], ['Claude', 'https://claude.ai/']]
+
+function SearchView({ devices }) {
+  const [query, setQuery] = useState('')
+  const [engine, setEngine] = useState(() => localStorage.getItem('nova-engine') || 'Google')
+  const recent = (() => { try { return JSON.parse(localStorage.getItem('nova-recent') || '[]') } catch { return [] } })()
+  const pcTabs = devices.filter((d) => d.kind === 'pc').flatMap((d) => d.tabs || []).slice(0, 6)
+  function go(value) {
+    const text = value.trim(); if (!text) return
+    const direct = /^(https?:\/\/)?[\w-]+(\.[\w-]+)+(\/\S*)?$/i.test(text) ? safeUrl(text) : ''
+    const url = direct || ENGINES[engine] + encodeURIComponent(text)
+    localStorage.setItem('nova-recent', JSON.stringify([text, ...recent.filter((r) => r !== text)].slice(0, 8)))
+    window.open(url, '_blank', 'noopener')
+  }
+  return (
+    <section className="search">
+      <div className="hero"><Logo /><h1>Nova</h1></div>
+      <form className="searchbar" onSubmit={(e) => { e.preventDefault(); go(query) }}>
+        <Icon d={ICONS.search} />
+        <input type="search" enterKeyHint="go" autoCapitalize="off" autoCorrect="off" placeholder={'Rechercher avec ' + engine + ' ou entrer une adresse'} value={query} onChange={(e) => setQuery(e.target.value)} />
+      </form>
+      <div className="engines">{Object.keys(ENGINES).map((name) => (
+        <button key={name} className={engine === name ? 'chip active' : 'chip'} onClick={() => { setEngine(name); localStorage.setItem('nova-engine', name) }}>{name}</button>
+      ))}</div>
+      {recent.length > 0 && <div className="recent">{recent.map((r) => <button key={r} className="chip" onClick={() => go(r)}>{r}</button>)}</div>}
+      <h2>Favoris</h2>
+      <div className="grid">{SHORTCUTS.map(([name, url]) => {
+        const host = new URL(url).hostname
+        return <a key={name} className="tile" href={url} target="_blank" rel="noopener noreferrer"><span><img alt="" src={`https://${host}/favicon.ico`} onError={(e) => { e.currentTarget.replaceWith(Object.assign(document.createElement('b'), { textContent: name[0] })) }} /></span>{name}</a>
+      })}</div>
+      {pcTabs.length > 0 && (<>
+        <h2>Ouvert sur votre PC</h2>
+        <div className="card"><ul className="tabs">{pcTabs.map((t, i) => { let host = ''; try { host = new URL(t.url).hostname } catch { /* */ } return (
+          <li key={i}><a href={t.url} target="_blank" rel="noopener noreferrer"><img alt="" src={`https://${host}/favicon.ico`} onError={(e) => { e.currentTarget.style.visibility = 'hidden' }} /><span><b>{t.title || host}</b><small>{host}</small></span><Icon d={ICONS.out} size={16} /></a></li>) })}</ul></div>
+      </>)}
+    </section>
   )
 }
 
@@ -197,7 +238,7 @@ export default function App() {
   const params = new URLSearchParams(location.search)
   const shared = location.pathname === '/share' ? safeUrl([params.get('url'), params.get('text'), params.get('title')].filter(Boolean).join(' ')) : ''
   const roomParam = location.pathname.startsWith('/room/') ? location.pathname.split('/')[2] : params.get('room') || ''
-  const [tab, setTab] = useState(roomParam ? 'live' : 'send')
+  const [tab, setTab] = useState(roomParam ? 'live' : shared ? 'send' : 'search')
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => { setSession(data.session); setReady(true) })
@@ -217,7 +258,7 @@ export default function App() {
   }, [session])
 
   if (!ready) return <main className="center"><Logo /></main>
-  if (!session && tab !== 'live') return <Login />
+  if (!session && tab !== 'live' && tab !== 'search') return <Login />
   return (
     <div className="app">
       <header>
@@ -226,12 +267,13 @@ export default function App() {
         {session ? <button className="ghost small" onClick={() => supabase.auth.signOut()}>Déconnexion</button> : <button className="ghost small" onClick={() => setTab('send')}>Se connecter</button>}
       </header>
       <main>
+        {tab === 'search' && <SearchView devices={devices} />}
         {tab === 'send' && (session ? <SendView deviceId={deviceId} devices={devices} initial={shared} /> : <Login />)}
         {tab === 'tabs' && (session ? <TabsView devices={devices} reload={loadDevices} /> : <Login />)}
         {tab === 'live' && <LiveView initialRoom={roomParam} />}
       </main>
       <nav>
-        {[['send', 'Envoyer', ICONS.send], ['tabs', 'Onglets', ICONS.tabs], ['live', 'En direct', ICONS.live]].map(([key, label, d]) => (
+        {[['search', 'Rechercher', ICONS.search], ['send', 'Envoyer', ICONS.send], ['tabs', 'Onglets', ICONS.tabs], ['live', 'En direct', ICONS.live]].map(([key, label, d]) => (
           <button key={key} className={tab === key ? 'active' : ''} onClick={() => setTab(key)}><Icon d={d} /><span>{label}</span></button>
         ))}
       </nav>
