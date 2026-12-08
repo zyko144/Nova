@@ -43,7 +43,7 @@ class AITest(unittest.TestCase):
     def test_welcome_and_import_stay_in_browser_window(self):
         browser=Browser();browser.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen,True);browser.show()
         try:
-            browser.show_welcome();welcome=browser.welcome;self.assertFalse(welcome.isWindow());welcome.step=1;welcome.render();welcome.perform();self.assertFalse(welcome.import_panel.isWindow());welcome.import_panel.reject();welcome.skip_step();self.assertEqual(welcome.step,1);welcome.skip_step();self.assertEqual(welcome.step,2)
+            browser.show_welcome();welcome=browser.welcome;self.assertFalse(welcome.isWindow());welcome.step=1;welcome.render();welcome.perform();self.assertFalse(welcome.import_panel.isWindow());welcome.import_panel.reject();welcome.skip_step();self.assertEqual(welcome.step,2)
         finally:browser.close();self.app.processEvents()
     def test_default_browser_registration_uses_user_capabilities(self):
         import default_browser

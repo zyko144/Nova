@@ -1,4 +1,4 @@
-## 4.5.1 — Dernière version de Nova
+## 4.5.2 — Dernière version de Nova
 
 - Onglets verticaux, groupes d’onglets, collections et affichage côte à côte.
 - Mode optimisé, reprise après un arrêt et mises à jour à la fermeture.

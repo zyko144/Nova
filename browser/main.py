@@ -1115,6 +1115,9 @@ class Browser(Omnibox,Performance,Tabs,Reliability,Protection,Extras,Cloud,Featu
         if not self._closing_window:
             if any(not self.confirm_close(self.tabs.widget(i)) for i in range(self.tabs.count())):event.ignore();return
             self._closing_window=True
+            QApplication.instance().removeEventFilter(self)
+            if hasattr(self,'ad_interceptor'):
+                self.profile.setUrlRequestInterceptor(None)
             if not self.private and hasattr(self,'updater') and getattr(self.updater,'install_on_exit',False):
                 others=[w for w in QApplication.topLevelWidgets() if isinstance(w,Browser) and w is not self and w.isVisible() and not w.private]
                 if not others:self.updater.install(no_restart=True)
