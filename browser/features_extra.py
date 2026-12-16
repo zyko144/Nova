@@ -75,10 +75,10 @@ class SplitPage(InternalPage):
             pane=QWidget();column=QVBoxLayout(pane);column.setContentsMargins(4,4,4,0);column.setSpacing(4)
             field=QLineEdit(url.toString());field.setObjectName('splitAddress');column.addWidget(field)
             from main import NovaWebView,Page
-            view=NovaWebView(browser);page=Page(browser.profile,browser);view.setPage(page);column.addWidget(view,1)
+            view=NovaWebView(browser);page=Page(browser.profile,browser);page.media_bypass=True;view.setPage(page);column.addWidget(view,1)
             view.urlChanged.connect(lambda u,f=field:f.setText(u.toString()))
             field.returnPressed.connect(lambda f=field,v=view:v.setUrl(browser.resolve(f.text())))
-            view.setUrl(QUrl(browser.https_target(url.toString())));splitter.addWidget(pane);self.views.append(view)
+            view.setUrl(browser.secure_url(url));splitter.addWidget(pane);self.views.append(view)
         splitter.setSizes([1,1])
         from ui import styled
         self.setStyleSheet(styled('QLineEdit#splitAddress{background:#0c0915;color:#f3edff;border:1px solid #1d1530;border-radius:14px;padding:5px 12px;font-size:13px}QSplitter::handle{background:#1d1530}',browser))
@@ -181,7 +181,7 @@ class Extras:
             dock=QDockWidget(self);dock.setTitleBarWidget(QWidget());dock.setFeatures(QDockWidget.DockWidgetFeature.NoDockWidgetFeatures)
             panel=QWidget();row=QHBoxLayout(panel);row.setContentsMargins(0,0,0,0);row.setSpacing(0)
             self.side_view=QWebEngineView();from main import Page
-            self.side_view.setPage(Page(self.profile,self));self.side_view.setMinimumWidth(380)
+            side_page=Page(self.profile,self);side_page.media_bypass=True;self.side_view.setPage(side_page);self.side_view.setMinimumWidth(380)
             icons=QWidget();icons.setObjectName('sideIcons');column=QVBoxLayout(icons);column.setContentsMargins(6,8,6,8);column.setSpacing(6)
             for name,url in SIDE_APPS:
                 button=QToolButton();button.setText(name[:2]);button.setToolTip(name);button.setFixedSize(38,38)

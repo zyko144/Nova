@@ -207,6 +207,8 @@ sealed class MediaWindow : Form
             foreach(var frame in frames.ToArray()) {try {string result=await frame.ExecuteScriptAsync(PauseScript);if(int.TryParse(result,out int n))count+=n;}catch { }}
             if(count>0)Send(new {type="media-paused",count});
             if(!suspendRequested)return;
+            // WebView2 only suspends a hidden view; a visible one kept rendering in the background.
+            web.Visible=false;
             await web.CoreWebView2.TrySuspendAsync();
             if(!suspendRequested)await ResumeMedia(false);
         } catch { }

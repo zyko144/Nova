@@ -4,8 +4,15 @@ from PySide6.QtCore import QProcess, QUrl, Signal, QTimer, Qt
 from PySide6.QtWidgets import QWidget, QVBoxLayout, QLabel,QApplication
 from PySide6.QtGui import QPixmap,QIcon
 
+# Streaming services need Widevine / H.264, which Qt WebEngine does not include.
+# Louis Vuitton's shop returns errors in the classic engine.
+COMPATIBLE_SITES=('netflix.com','primevideo.com','disneyplus.com','canalplus.com','max.com','hbomax.com','paramountplus.com','crunchyroll.com',
+    'tv.apple.com','open.spotify.com','listen.tidal.com','deezer.com','dazn.com','molotov.tv','tf1.fr','m6.fr','france.tv','animationdigitalnetwork.com',
+    'louisvuitton.com')
+
 def media_url(url):
     host = url.host().lower()
+    if any(host==site or host.endswith('.'+site) for site in COMPATIBLE_SITES):return True
     return host in ('neocine.xyz','www.neocine.xyz','pinterest.com','www.pinterest.com','pinterest.fr','www.pinterest.fr','fr.pinterest.com','youtu.be','youtube.com','www.youtube.com','m.youtube.com','music.youtube.com','twitch.tv','www.twitch.tv','player.twitch.tv')
 
 def helper_path():

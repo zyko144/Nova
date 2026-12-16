@@ -525,10 +525,11 @@ class SettingsPage(InternalPage):
             from performance import SLEEP_CHOICES
             sleep=QComboBox();sleep.setFixedWidth(150)
             for minutes,label in SLEEP_CHOICES:sleep.addItem(label,minutes)
-            sleep.setCurrentIndex(max(0,sleep.findData(int(b.data['preferences'].get('tab_sleep_minutes',15)))))
+            sleep.setCurrentIndex(max(0,sleep.findData(int(b.data['preferences'].get('tab_sleep_minutes',5)))))
             def sleep_changed(index):b.data['preferences']['tab_sleep_minutes']=sleep.itemData(index);b.save()
             sleep.currentIndexChanged.connect(sleep_changed)
             preference_row(c,'Endormir les onglets inactifs après','Les onglets en arrière-plan sont gelés puis libérés de la mémoire ; ils se rechargent quand vous y revenez. Jamais pour un onglet qui joue du son, partage la caméra ou est dans Yoru.',sleep)
+            self.toggle(c,'Aperçus des onglets au survol','tab_previews',False)
             self.toggle(c,'Mettre en pause les onglets en arrière-plan','pause_background_tabs',True,b.set_background_pause)
             c.addWidget(text('Les vidéos et l’audio sont mis en pause dès que vous quittez un onglet. Au retour, seule une lecture interrompue par Nova reprend. Désactivez cette option pour écouter un live en arrière-plan.'))
             action(c,'Voir l’activité et la mémoire des onglets',b.resource_panel)

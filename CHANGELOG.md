@@ -1,3 +1,13 @@
+## 4.6.0 — Nova plus rapide et plus stable
+
+- Correction d’un plantage du moteur web et d’erreurs au clic, causés par un filtre d’événements global.
+- La restauration de session charge chaque onglet seulement quand vous l’ouvrez.
+- Les onglets vidéo en arrière-plan sont mis en veille ; un appel en cours n’est pas interrompu.
+- Animations et aperçus d’onglets coupés par défaut, réactivables dans les paramètres.
+- Nova envoie vos langues aux sites et une identité Chromium standard.
+- Netflix, Disney+, Prime Video, Spotify, Louis Vuitton et d’autres s’ouvrent dans le moteur compatible. Une reconnexion est nécessaire.
+- Adresses avec port et appareils du réseau local ne sont plus forcés en HTTPS ; moins de fausses alertes sur les domaines officiels.
+
 ## 4.5.2 — Dernière version de Nova
 
 - Onglets verticaux, groupes d’onglets, collections et affichage côte à côte.

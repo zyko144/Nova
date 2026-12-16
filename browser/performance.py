@@ -5,7 +5,7 @@
   in Yoru, floating, or not safe to freeze (Chromium's recommendedState) are
   left alone.
 - Mode optimisé: no animations, faster sleep, smaller cache and, from the next
-  start, Chromium's low-memory settings (fewer renderer processes).
+  start, fewer renderer processes.
 """
 import os,sys,time
 from pathlib import Path
@@ -27,7 +27,7 @@ def startup_flags():
     except (OSError,ValueError,TypeError,AttributeError):return
     flags=os.environ.get('QTWEBENGINE_CHROMIUM_FLAGS','').split()
     if prefs.get('optimized_mode'):
-        flags+=['--renderer-process-limit=4','--enable-low-end-device-mode','--disable-features=BackForwardCache']
+        flags+=['--renderer-process-limit=4','--disable-features=BackForwardCache']
     import re
     mode=prefs.get('proxy_mode','system');proxy=str(prefs.get('proxy',''))
     if mode=='none':flags.append('--no-proxy-server')
@@ -47,7 +47,7 @@ class Performance:
 
     def sleep_delays(self):
         """(freeze_after, discard_after) in seconds; None disables."""
-        minutes=self.data['preferences'].get('tab_sleep_minutes',15)
+        minutes=self.data['preferences'].get('tab_sleep_minutes',5)
         if self.optimized():minutes=min(minutes or 5,5)
         if not minutes:return None,None
         return max(60,minutes*60//3),minutes*60
@@ -55,6 +55,7 @@ class Performance:
     def can_sleep(self,view):
         if not isinstance(view,QWebEngineView) or view is self.current() or getattr(view,'_closing',False):return False
         if getattr(view,'_yoru_active',False) or getattr(view,'_floating',False) or getattr(view,'_capture_audio',False) or getattr(view,'_capture_video',False):return False
+        if getattr(view,'_lazy_url',None) is not None:return False
         page=view.page()
         try:
             if page.isLoading() or page.recentlyAudible() or view.url().scheme() not in ('http','https'):return False

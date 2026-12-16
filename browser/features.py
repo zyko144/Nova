@@ -486,14 +486,20 @@ class Features:
             self.address.deselect()
             self.address.clearFocus()
 
+    def watch_clicks(self):
+        # Only Nova's own bars. A Python filter on the whole QApplication also
+        # receives Chromium's internal events: slow, and it can crash the engine.
+        for widget in [self.chrome]+self.chrome.findChildren(QWidget):
+            if widget is not self.address and not self.address.isAncestorOf(widget):widget.installEventFilter(self)
     def eventFilter(self,obj,event):
+        if event.type() not in (QEvent.Type.MouseButtonPress,QEvent.Type.MouseMove,QEvent.Type.Leave):return False
         if (event.type()==QEvent.Type.MouseButtonPress and isinstance(obj,QWidget)
                 and event.button()==Qt.MouseButton.LeftButton
                 and (obj is self.chrome or self.chrome.isAncestorOf(obj))
                 and getattr(self,'chrome_click',None) and motion_enabled(self)):
             self.chrome_click.play(event.globalPosition().toPoint())
         if (event.type() == QEvent.Type.MouseButtonPress and isinstance(obj,QWidget)
-                and obj.window() is self and obj is not self.address
+                and QWidget.window(obj) is self and obj is not self.address
                 and not self.address.isAncestorOf(obj)):
             self.dismiss_address_focus()
         if obj is getattr(self,'top_tabs',None):

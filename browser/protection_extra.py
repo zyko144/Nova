@@ -1,8 +1,9 @@
 """Privacy and security (batch D, points 31-40)."""
 import json,re,secrets,string,time
+from functools import lru_cache
 from PySide6.QtCore import Qt,QUrl,QTimer
 from PySide6.QtWidgets import QComboBox,QHBoxLayout,QLabel,QPushButton,QWidget
-from PySide6.QtWebEngineCore import QWebEngineUrlRequestInterceptor
+from PySide6.QtWebEngineCore import QWebEngineUrlRequestInterceptor,QWebEngineUrlRequestInfo
 
 # Point 33: compact list of ad / tracking hosts blocked in the classic engine
 # (the compatible engine keeps uBlock Origin Lite). Suffix match on hostnames.
@@ -26,6 +27,7 @@ fill(e);const form=e.form||document;form.querySelectorAll('input[type=password]'
 PROXY_PATTERN=r'(http|https|socks4|socks5)://[A-Za-z0-9.\-]{1,253}:\d{1,5}'
 
 
+@lru_cache(maxsize=4096)
 def blocked_host(host):
     host=(host or '').lower()
     while host:
@@ -52,8 +54,11 @@ class AdInterceptor(QWebEngineUrlRequestInterceptor):
         try:
             prefs=self.browser.data['preferences']
             if not prefs.get('adblock',True):return
-            host=info.requestUrl().host();first=info.firstPartyUrl().host()
-            if not blocked_host(host) or blocked_host(first):return
+            if not blocked_host(info.requestUrl().host()):return
+            # Never turn a page the user opens (ad result, partner link) into an error.
+            if info.resourceType()==QWebEngineUrlRequestInfo.ResourceType.ResourceTypeMainFrame:return
+            first=info.firstPartyUrl().host()
+            if blocked_host(first):return
             if first and first.lower().removeprefix('www.') in self.browser.data.get('adblock_allow',[]):return
             info.block(True);self.browser.count_blocked(first)
         except (RuntimeError,AttributeError,KeyError):pass
@@ -146,6 +151,13 @@ class Protection:
         target=upgrade_http(url,self.http_exceptions)
         if target!=url:self.count_https_upgrade()
         return target
+    def secure_url(self,url):
+        """HTTPS version of a QUrl; everything except the scheme is untouched."""
+        url=QUrl(url)
+        if url.scheme()=='http' and self.https_target(url.toString()).startswith('https://'):
+            url.setScheme('https')
+            if url.port()==80:url.setPort(-1)
+        return url
     def offer_http_fallback(self,view,url):
         target=QUrl(url)
         if self.private or target.scheme()!='https' or not target.host() or target.host() in self.http_exceptions:return False

@@ -34,7 +34,10 @@
  document.addEventListener('focusin',e=>{if(e.target.matches('input'))request();},true);
  document.addEventListener('change',e=>{if(e.target===userField())request();},true);
  document.addEventListener('input',e=>{if(e.target===userField())request();},true);
- const observer=new MutationObserver(records=>{if(records.some(r=>[...r.addedNodes].some(n=>n.nodeType===1&&(n.matches?.('input')||n.querySelector?.('input')))))request();});
- const watch=()=>{if(document.documentElement)observer.observe(document.documentElement,{childList:true,subtree:true});request();};
- if(document.documentElement)watch();else document.addEventListener('DOMContentLoaded',watch,{once:true});
+ // Wait until the page has settled: touching the form earlier breaks React
+ // hydration, and scanning every inserted node slows down long pages.
+ let fields=0,scan=0;
+ const look=()=>{scan=0;const count=document.getElementsByTagName('input').length;if(count!==fields){fields=count;if(count)request();}};
+ const watch=()=>setTimeout(()=>{look();new MutationObserver(()=>{if(!scan)scan=setTimeout(look,500);}).observe(document.documentElement,{childList:true,subtree:true});},1000);
+ if(document.readyState==='complete')watch();else addEventListener('load',watch,{once:true});
 })();

@@ -17,9 +17,10 @@ LOG_LIMIT=512*1024
 _log_path=None
 
 UNSUPPORTED_JS=r'''(() => {
-  const text=((document.title||'')+' '+((document.body&&document.body.innerText)||'').slice(0,6000)).toLowerCase();
+  const text=((document.title||'')+' '+((document.body&&document.getElementsByTagName('*').length<1500&&document.body.innerText)||'').slice(0,6000)).toLowerCase();
   const signs=['browser is not supported','browser not supported','unsupported browser','navigateur n’est pas pris en charge',"navigateur n'est pas pris en charge",'navigateur non pris en charge','navigateur non compatible','update your browser','mettez à jour votre navigateur','this browser or app may not be secure','ce navigateur ou cette application ne sont peut-être pas sécurisés'];
-  return signs.some(s=>text.includes(s));
+  // MediaError 4: a video format this engine cannot decode (H.264/AAC, DRM).
+  return signs.some(s=>text.includes(s))||[...document.querySelectorAll('video')].some(v=>v.error&&v.error.code===4);
 })()'''
 
 
@@ -125,7 +126,7 @@ class Reliability:
                 if found is True and view is self.current() and url.host() not in self._unsupported_offered:
                     self._unsupported_offered.add(url.host())
                     log_error('Page refusant le moteur classique : '+url.host())
-                    self.updater.notify('Ce site refuse le moteur classique',url.host()+' affiche un message de navigateur non pris en charge.',lambda:self.open_media(QUrl(url)),action_text='Ouvrir dans le moteur compatible',symbol='extensions')
+                    self.updater.notify('Ce site refuse le moteur classique',url.host()+' a une vidéo ou une page que ce moteur ne sait pas afficher.',lambda:self.open_media(QUrl(url)),action_text='Ouvrir dans le moteur compatible',symbol='extensions')
             except RuntimeError:pass
         try:view.page().runJavaScript(UNSUPPORTED_JS,0,result)
         except (RuntimeError,TypeError):pass

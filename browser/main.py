@@ -2,7 +2,7 @@ import sys, json, uuid, os
 os.environ['QTWEBENGINE_CHROMIUM_FLAGS']=(os.environ.get('QTWEBENGINE_CHROMIUM_FLAGS','')+' --disable-background-media-suspend').strip()
 from pathlib import Path
 from urllib.parse import quote_plus,urlsplit,parse_qs
-from PySide6.QtCore import QUrl, QStandardPaths, Qt, QTimer, QSize, QByteArray, QPoint,QLockFile,Signal
+from PySide6.QtCore import QUrl, QStandardPaths, Qt, QTimer, QSize, QByteArray, QPoint,QLockFile,Signal,QEvent
 from PySide6.QtNetwork import QLocalServer,QLocalSocket
 from PySide6.QtGui import QAction, QKeySequence, QIcon, QPixmap, QPainter,QColor,QPalette
 from PySide6.QtSvg import QSvgRenderer
@@ -58,6 +58,22 @@ def destination(text):
         if url.host(): return url
     return QUrl('https://www.google.com/search?q=' + quote_plus(text))
 
+def identify_profile(profile):
+    """Present Nova as the Chromium browser it is, with the user's languages.
+
+    Qt sends no Accept-Language and adds a QtWebEngine token: several shops
+    answer such requests with error pages or the wrong country.
+    """
+    from PySide6.QtCore import QLocale
+    profile.setHttpUserAgent(re.sub(r'\s*QtWebEngine/\S+','',profile.httpUserAgent()))
+    names=[]
+    for name in list(QLocale.system().uiLanguages())+['fr-FR','fr','en-US','en']:
+        if re.fullmatch(r'[A-Za-z]{2,3}(-[A-Za-z]{2})?',name) and name not in names and name!='C':names.append(name)
+    for name in list(names):
+        base=name.split('-')[0]
+        if base not in names:names.insert(names.index(name)+1,base)
+    profile.setHttpAcceptLanguage(','.join(name if i==0 else f'{name};q={max(.1,1-i/10):.1f}' for i,name in enumerate(names[:8])))
+
 class Page(QWebEnginePage):
     def __init__(self, profile, window):
         super().__init__(profile, window)
@@ -74,11 +90,12 @@ class Page(QWebEnginePage):
             return False
         if main and url.scheme() in ('http','https'):
             if not self.window.permit_navigation(url,self.window.current()):return False
-            target=self.window.https_target(url.toString())
-            if target!=url.toString():
-                if not hasattr(self,'_upgraded_hosts'):self._upgraded_hosts=set()
-                self._upgraded_hosts.add(QUrl(target).host())
-                QTimer.singleShot(0,lambda:self.setUrl(QUrl(target)));return False
+            if url.scheme()=='http':
+                target=self.window.secure_url(url)
+                if target.scheme()=='https':
+                    if not hasattr(self,'_upgraded_hosts'):self._upgraded_hosts=set()
+                    self._upgraded_hosts.add(target.host())
+                    QTimer.singleShot(0,lambda:self.setUrl(target));return False
         if main and not self.media_bypass and media_url(url) and helper_path().exists():
             QTimer.singleShot(0,lambda:self.window.open_media(url,self))
             return False
@@ -94,9 +111,37 @@ class Page(QWebEnginePage):
         return False
     def createWindow(self, kind):
         return None
+    def javaScriptConsoleMessage(self,level,message,line,source):
+        # Page consoles are noise: logging them wrote to disk on the UI thread.
+        return
 
 class NovaWebView(QWebEngineView):
+    _lazy_url=None
+    _lazy_title=''
     def __init__(self,window):super().__init__();self.window=window
+    # A restored tab keeps its address and title but loads only when opened.
+    def url(self):return QUrl(self._lazy_url) if self._lazy_url is not None else super().url()
+    def title(self):return self._lazy_title if self._lazy_url is not None else super().title()
+    def setUrl(self,url):self._lazy_url=None;super().setUrl(url)
+    def setHtml(self,*args):self._lazy_url=None;super().setHtml(*args)
+    def reload(self):
+        if self._lazy_url is not None:self.load_lazy()
+        else:super().reload()
+    def childEvent(self,event):
+        # The web surface is a child widget, replaced when the renderer changes.
+        super().childEvent(event)
+        child=event.child()
+        if event.added() and child.isWidgetType():child.installEventFilter(self)
+    def eventFilter(self,watched,event):
+        if event.type()==QEvent.Type.MouseButtonPress:
+            window=self.window
+            if isinstance(window,Browser):window.dismiss_address_focus()
+        return False
+    def load_lazy(self):
+        url=self._lazy_url
+        if url is None:return
+        self._lazy_url=None
+        if self.window.permit_navigation(url,self):self.setUrl(self.window.secure_url(url))
     def contextMenuEvent(self,event):
         from menus import NovaMenu,menu_icon
         request=self.lastContextMenuRequest();menu=NovaMenu(self.window)
@@ -165,10 +210,13 @@ class Browser(Omnibox,Performance,Tabs,Reliability,Protection,Extras,Cloud,Featu
         self.data.setdefault('preferences',{'theme':'violet','tab_icons':True,'adblock':True,'webrtc_public':True})
         if private:
             self.data['welcome_completed']=True;self.data['preferences'].update(theme='black',accent='#bbbbbb',search_engine='Google',ai_suggestions=False)
+        if not self.data.get('speed_first_v1'):
+            # Speed before effects. Everything can be turned back on in the settings.
+            self.data['preferences']['animations']=False;self.data['speed_first_v1']=True
         self.init_features()
         self.search=None
         self._active_view=None
-        self._save_timer=QTimer(self);self._save_timer.setSingleShot(True);self._save_timer.setInterval(250);self._save_timer.timeout.connect(self.save)
+        self._save_timer=QTimer(self);self._save_timer.setSingleShot(True);self._save_timer.setInterval(2000);self._save_timer.timeout.connect(self.save)
         self._last_settings=None
         if not self.data.get('nova_search_migrated'):
             self.data['preferences']['search_engine']='Nova Search';self.data['nova_search_migrated']=True
@@ -190,6 +238,7 @@ class Browser(Omnibox,Performance,Tabs,Reliability,Protection,Extras,Cloud,Featu
             self.profile.setPersistentStoragePath(str(folder / 'storage'))
             self.profile.setCachePath(str(folder / 'cache'))
         self.profile.setPersistentPermissionsPolicy(QWebEngineProfile.PersistentPermissionsPolicy.AskEveryTime)
+        identify_profile(self.profile)
         if private:self.profile.setHttpCacheType(QWebEngineProfile.HttpCacheType.MemoryHttpCache)
         self.profile.setHttpCacheMaximumSize(256 * 1024 * 1024)
         self.profile.setPersistentCookiesPolicy(QWebEngineProfile.PersistentCookiesPolicy.NoPersistentCookies if private else QWebEngineProfile.PersistentCookiesPolicy.ForcePersistentCookies)
@@ -267,10 +316,9 @@ class Browser(Omnibox,Performance,Tabs,Reliability,Protection,Extras,Cloud,Featu
         self.update_tab_style()
         self.updater=Updater(self)
         self.address_suggestions=AddressSuggestions(self)
-        QApplication.instance().installEventFilter(self)
         from downloads import Downloads
         self.download_panel=Downloads(self)
-        self._session_timer=QTimer(self);self._session_timer.setSingleShot(True);self._session_timer.setInterval(600);self._session_timer.timeout.connect(self.save_session)
+        self._session_timer=QTimer(self);self._session_timer.setSingleShot(True);self._session_timer.setInterval(2500);self._session_timer.timeout.connect(self.save_session)
         self.previous_session=self.data.get('session',{});self._session_ready=False
         self.setup_feature_ui()
         self.init_performance()
@@ -280,12 +328,13 @@ class Browser(Omnibox,Performance,Tabs,Reliability,Protection,Extras,Cloud,Featu
         self.show_profile_color()
         self.init_extras()
         self.init_cloud()
+        self.watch_clicks()
         QTimer.singleShot(0,self.start_session)
     def save(self):
         self._save_timer.stop()
         if self.private:return
         saved={k:v for k,v in self.data.items() if k!='nova_search_base'}
-        serialized=json.dumps(saved,ensure_ascii=False,indent=2)
+        serialized=json.dumps(saved,ensure_ascii=False,separators=(',',':'))
         if serialized==self._last_settings:return
         temp=self.datafile.with_suffix('.tmp');temp.write_text(serialized,encoding='utf-8');temp.replace(self.datafile);self._last_settings=serialized
     def schedule_save(self):
@@ -314,19 +363,20 @@ class Browser(Omnibox,Performance,Tabs,Reliability,Protection,Extras,Cloud,Featu
         if hasattr(self,'schedule_vertical'):self.schedule_vertical()
     def tab_changed(self,*args):
         if hasattr(self,'mark_active'):
-            if hasattr(self,'capture_preview'):self.capture_preview(getattr(self,'_active_view',None))
+            if self.data['preferences'].get('tab_previews',False):self.capture_preview(getattr(self,'_active_view',None))
             self.mark_active(getattr(self,'_active_view',None));self.mark_active(self.current())
             self.schedule_vertical()
         current=self.current();previous=self._active_view
         if previous is not current:
             if getattr(self,'_video_fullscreen_active',False):self.exit_video_fullscreen(previous)
             if previous is not None and not getattr(previous,'_closing',False):
-                if isinstance(previous,MediaView):previous.send('thumbnail')
+                if isinstance(previous,MediaView) and self.data['preferences'].get('tab_previews',False):previous.send('thumbnail')
                 if time.monotonic()-getattr(previous,'_visited_at',time.monotonic())>300:self.revoke_site(previous)
             if current is not None:current._visited_at=time.monotonic()
             self._active_view=current
             if previous is not None and not getattr(previous,'_closing',False) and self.data['preferences'].get('pause_background_tabs',True):self.pause_view(previous)
             if current is not None:self.resume_view(current)
+            if getattr(current,'_lazy_url',None) is not None:current.load_lazy()
             self.animate_page_arrival()
         self.sync(force=True)
         if hasattr(self,'_session_timer') and self._session_ready:self._session_timer.start()
@@ -383,7 +433,7 @@ class Browser(Omnibox,Performance,Tabs,Reliability,Protection,Extras,Cloud,Featu
         for entry in tabs[:100]:
             url=safe_url(entry.get('url',''))
             if url:
-                v=self.new_tab(QUrl(url));v._pinned=bool(entry.get('pinned'));v._muted=bool(entry.get('muted'));created.append(v)
+                v=self.new_tab(QUrl(url),lazy=True,label=str(entry.get('title') or ''));v._pinned=bool(entry.get('pinned'));v._muted=bool(entry.get('muted'));created.append(v)
                 if v._muted:
                     if isinstance(v,MediaView):v.send('mute','on')
                     else:v.page().setAudioMuted(True)
@@ -401,6 +451,7 @@ class Browser(Omnibox,Performance,Tabs,Reliability,Protection,Extras,Cloud,Featu
     def pause_view(self,view):
         if getattr(view,'_yoru_active',False):return
         if getattr(view,"_floating",False):return
+        if getattr(view,'_capture_audio',False) or getattr(view,'_capture_video',False):return  # ongoing call
         if getattr(view,'_nova_suspended',False) or getattr(view,'_closing',False):return
         if isinstance(view,MediaView):view._nova_suspended=True;view.send('suspend')
         elif isinstance(view,QWebEngineView):
@@ -681,7 +732,7 @@ class Browser(Omnibox,Performance,Tabs,Reliability,Protection,Extras,Cloud,Featu
         self.address.clearFocus()
         if not self.permit_navigation(url,self.current()):return
         self._displayed_address = self.address.text()
-        url=QUrl(self.https_target(url.toString()))
+        url=self.secure_url(url)
         if url.scheme()=='nova':
             if url.host()=='search':self.navigate(QUrl(self.search_url(parse_qs(urlsplit(url.toString()).query).get('q',[''])[0])));return
             self.open_account() if url.host()=='account' else self.open_settings();return
@@ -822,7 +873,7 @@ class Browser(Omnibox,Performance,Tabs,Reliability,Protection,Extras,Cloud,Featu
     def downloads_menu(self,checked=None):
         if self._private_locked:return
         self.download_panel.show_panel(toggle=isinstance(checked,bool))
-    def new_tab(self, url=None, *, popup=False):
+    def new_tab(self, url=None, *, popup=False, lazy=False, label=''):
         view=NovaWebView(self); page=Page(self.profile,self);page.setBackgroundColor(QColor('#080808') if self.private else __import__('ui').ink(self,'#07060e')); view.setPage(page)
         install_bridge(self,view)
         settings=page.settings()
@@ -846,7 +897,10 @@ class Browser(Omnibox,Performance,Tabs,Reliability,Protection,Extras,Cloud,Featu
         index=self.top_tabs.insertTab(position,getattr(self,'private_icon',icon('logo')),'Navigation privée' if self.private else 'Nouvel onglet');self.top_tabs.setTabData(index,view);self.decorate_tab(index)
         self.top_tabs.blockSignals(False)
         view._opened_from=self.current() if (popup or isinstance(url,QUrl)) else None
-        self.tabs.insertTab(position,view,'Nouvel onglet'); self.tabs.setCurrentWidget(view)
+        if lazy:view._lazy_url=QUrl(url);view._lazy_title=label or url.host()
+        self.tabs.insertTab(position,view,'Nouvel onglet')
+        if lazy:self.title(view,view.title())
+        else:self.tabs.setCurrentWidget(view)
         view.titleChanged.connect(lambda title:self.title(view,title))
         view.iconChanged.connect(lambda image:self.tab_favicon(view,image))
         view.urlChanged.connect(lambda u:self.page_url_changed(view))
@@ -858,8 +912,9 @@ class Browser(Omnibox,Performance,Tabs,Reliability,Protection,Extras,Cloud,Featu
         if popup:
             # openIn() owns the first navigation and the connection to window.opener.
             return view
+        if lazy:return view
         if isinstance(url,QUrl):
-            if self.permit_navigation(url,view):view.setUrl(QUrl(self.https_target(url.toString())))
+            if self.permit_navigation(url,view):view.setUrl(self.secure_url(url))
         else:
             page.home_pending=True
             view.setHtml(self.home_markup(),QUrl('about:blank'))
@@ -909,6 +964,8 @@ class Browser(Omnibox,Performance,Tabs,Reliability,Protection,Extras,Cloud,Featu
         if hasattr(self,'cloud_schedule_tabs'):self.cloud_schedule_tabs()
     def tab_loading(self,view,value):
         """Point 13: thin progress line drawn under the tab while a page loads."""
+        shown=getattr(view,'_load_progress',None)
+        if value is not None and shown is not None and 0<=value-shown<15:return
         view._load_progress=value
         index=self.tabs.indexOf(view)
         if index>=0:self.top_tabs.update(self.top_tabs.tabRect(index))
@@ -1063,7 +1120,7 @@ class Browser(Omnibox,Performance,Tabs,Reliability,Protection,Extras,Cloud,Featu
         if isinstance(view,QWebEngineView):self.detect_installable(view)
         if isinstance(view,QWebEngineView) and view is self.current():self.check_unsupported(view);self.offer_translation(view);self.cloud_room_page(view)
         if hasattr(self,'cloud_schedule_tabs'):self.cloud_schedule_tabs()
-        if isinstance(view,QWebEngineView) and hasattr(self,'capture_preview'):QTimer.singleShot(1500,lambda v=view:self.capture_preview(v) if v is self.current() else None)
+        if isinstance(view,QWebEngineView) and self.data['preferences'].get('tab_previews',False):QTimer.singleShot(1500,lambda v=view:self.capture_preview(v) if v is self.current() else None)
         if self.current() is view:
             self.sync()
             self.animate_page_arrival()
