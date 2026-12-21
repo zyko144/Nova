@@ -1,4 +1,4 @@
-"""Soft, static violet glows shared by the Nova chrome.
+"""Soft, static blue glows shared by the Nova chrome.
 
 Style reference: clean dashboards (one large blurred light, thin borders,
 soft shadows, accent halo on primary buttons). No light travels across the
@@ -105,7 +105,7 @@ class AddressGlow(QWidget):
 class GlowNavDelegate(QStyledItemDelegate):
     """Settings navigation: highlight flush with the left edge, text kept
     indented, larger labels, a soft static light behind the selected label."""
-    ROW=46
+    ROW=42
     def __init__(self,view,browser):
         super().__init__(view);self.view=view;self.browser=browser
         view.setMouseTracking(True)
@@ -127,14 +127,14 @@ class GlowNavDelegate(QStyledItemDelegate):
         icon=index.data(Qt.ItemDataRole.DecorationRole)
         if icon is not None:
             icon.paint(painter,QRectF(rect.left()+22,rect.center().y()-11,22,22).toRect(),Qt.AlignmentFlag.AlignCenter)
-        font=QFont('Segoe UI');font.setPixelSize(15);font.setWeight(QFont.Weight.DemiBold if selected else QFont.Weight.Normal);painter.setFont(font)
+        font=QFont('Segoe UI');font.setPixelSize(14);font.setWeight(QFont.Weight.DemiBold if selected else QFont.Weight.Normal);painter.setFont(font)
         label=str(index.data(Qt.ItemDataRole.DisplayRole) or '')
         textRect=QRectF(rect.left()+56,rect.top(),rect.width()-70,rect.height())
         label=painter.fontMetrics().elidedText(label,Qt.TextElideMode.ElideRight,int(textRect.width()))
         flags=Qt.AlignmentFlag.AlignVCenter|Qt.AlignmentFlag.AlignLeft
         if selected:painter.setPen(QColor('#ffffff'));painter.drawText(textRect,flags,label)
         else:
-            painter.setPen(ink(self.browser,'#d8d8de' if private else ('#efe6fb' if hover else '#c3b8d4')));painter.drawText(textRect,flags,label)
+            painter.setPen(QColor('#d8d8de' if private else ('#eef1f6' if hover else '#a3abb9')));painter.drawText(textRect,flags,label)
         painter.restore()
 
 
@@ -142,7 +142,7 @@ class GlowTitle(QLabel):
     """Large settings page title (plain)."""
     def __init__(self,text,browser,size=30,parent=None):
         super().__init__(text,parent);self.browser=browser;self.size=size
-        self.setStyleSheet(f'font-size:{size}px;font-weight:600;color:#fbf7ff;background:transparent')
+        self.setStyleSheet(f'font-size:{size}px;font-weight:700;color:#f4f6fa;background:transparent;letter-spacing:-0.3px')
         self.setMinimumHeight(int(size*1.5))
 
 

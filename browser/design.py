@@ -45,7 +45,7 @@ ICONS = {
  'search':'<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>',
  'video':'<rect x="3" y="5" width="18" height="14" rx="4"/><path d="m10 9 5 3-5 3Z"/>',
 }
-def svg_icon(name,color='#c6b9ed'):
+def svg_icon(name,color='#c3cad6'):
     return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{color}" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">{ICONS[name]}</svg>'
 
 # Nova 4.5 icon set: rounded 24px line icons, drawn for Nova.
@@ -104,9 +104,38 @@ ICONS.update({
  'shield':'<path d="M12 4 5.5 6.4v5c0 4 2.8 6.9 6.5 8.6 3.7-1.7 6.5-4.6 6.5-8.6v-5Z"/><path d="m9.2 12 2 2 3.8-3.9"/>',
 })
 
-GRADIENT_STOPS=('#efe4ff','#c49bff','#8f5cf0')
+# Nova 4.7: Lucide-style line icons, same family as Clipz and the Pulse launcher.
+ICONS.update({
+ 'back':'<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
+ 'forward':'<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+ 'reload':'<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>',
+ 'home':'<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+ 'download':'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>',
+ 'extensions':'<rect width="7" height="7" x="3" y="3" rx="1.5"/><rect width="7" height="7" x="14" y="3" rx="1.5"/><rect width="7" height="7" x="14" y="14" rx="1.5"/><rect width="7" height="7" x="3" y="14" rx="1.5"/>',
+ 'profile':'<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+ 'settings':'<path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/>',
+ 'menu':'<circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/>',
+ 'shield':'<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
+ 'video':'<rect width="20" height="15" x="2" y="7" rx="2"/><path d="m17 2-5 5-5-5"/>',
+ 'plus':'<path d="M5 12h14"/><path d="M12 5v14"/>',
+ 'close':'<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+ 'min':'<path d="M5 12h14"/>',
+ 'max':'<rect width="13" height="13" x="5.5" y="5.5" rx="2"/>',
+ 'search':'<circle cx="11" cy="11" r="7.5"/><path d="m21 21-4.3-4.3"/>',
+ 'star':'<path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/>',
+ 'tabs':'<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 9h20"/><path d="M9 4v5"/>',
+ 'history':'<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
+ 'performance':'<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
+ 'info':'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+ 'trash':'<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>',
+ 'lock':'<rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+ 'key':'<path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5"/>',
+ 'palette':'<path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"/><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/>',
+})
 
-def svg_icon(name,color='#c6b9ed',gradient=False,width=1.75):
+GRADIENT_STOPS=('#cfe3ff','#8cc4ff','#5b9cf0')
+
+def svg_icon(name,color='#c3cad6',gradient=False,width=1.75):
     stroke=color
     defs=''
     if gradient:
@@ -116,17 +145,7 @@ def svg_icon(name,color='#c6b9ed',gradient=False,width=1.75):
     body=ICONS[name].replace('currentColor',color if not gradient else 'url(#g)')
     return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{stroke}" stroke-width="{width}" stroke-linecap="round" stroke-linejoin="round">{defs}{body}</svg>'
 
-BACKGROUND = '''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1672 830" preserveAspectRatio="none"><defs>
-<linearGradient id="r" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#05030c"/><stop offset=".65" stop-color="#160a41"/><stop offset=".86" stop-color="#7925ff"/><stop offset="1" stop-color="#100924"/></linearGradient>
-<linearGradient id="l" x1=".5" y1="0" x2=".5" y2="1"><stop stop-color="#090511"/><stop offset=".7" stop-color="#200c59"/><stop offset=".85" stop-color="#a63cff"/><stop offset="1" stop-color="#080410"/></linearGradient>
-<linearGradient id="b" x2="0" y2="1"><stop stop-color="#6623df"/><stop offset=".25" stop-color="#1a0c40"/><stop offset="1" stop-color="#030208"/></linearGradient>
-<filter id="glow"><feGaussianBlur stdDeviation="9"/></filter></defs>
-<path fill="url(#l)" d="M0 130C250 210 345 300 457 379S734 598 950 559 1325 350 1672 160V499C1290 661 1050 657 813 585S280 281 0 270Z"/>
-<path fill="url(#r)" d="M0 320C245 215 367 383 520 460S904 707 1197 523 1432 286 1672 213V385C1498 358 1423 442 1263 536 1025 710 681 543 448 455S160 407 0 572Z"/>
-<path stroke="#8e37ff" stroke-width="13" fill="none" filter="url(#glow)" d="M0 365C253 234 373 432 590 494S1033 693 1284 518 1451 327 1672 302"/>
-<path fill="url(#b)" d="M0 575C259 485 337 558 528 613S932 662 1175 682 1450 624 1672 497V830H0Z"/>
-<path fill="#030208" d="M0 695C237 636 407 658 627 691S982 652 1143 688 1428 749 1672 650V830H0Z"/>
-<g fill="none" stroke="#8b35ed" stroke-width="1.1"><path d="M0 270C281 270 365 346 501 429S952 732 1263 536 1491 266 1672 213"/><path d="M0 365C253 234 373 432 590 494S1033 693 1284 518 1451 327 1672 302"/><path d="M0 434C258 379 403 465 617 538S1057 671 1264 600 1491 531 1672 520"/><path d="M0 575C259 485 337 558 528 613S932 662 1175 682 1450 624 1672 497"/><path d="M0 695C237 636 407 658 627 691S982 652 1143 688 1428 749 1672 650"/><path opacity=".3" d="M0 788C464 608 810 823 1672 712"/></g></svg>'''
+BACKGROUND = ''
 
 SHORTCUTS = [
 ('YouTube','https://www.youtube.com','<svg viewBox="0 0 48 48"><rect x="2" y="8" width="44" height="32" rx="10" fill="#ff001b"/><path d="m20 16 14 8-14 8" fill="white"/></svg>'),
@@ -134,7 +153,7 @@ SHORTCUTS = [
 ('Twitch','https://www.twitch.tv','<svg viewBox="0 0 48 48"><path d="M7 4h37v27L31 44H21l-8 4v-9H4V14Z" fill="#9146ff"/><path d="M13 9v25h9v7l7-7h7l5-6V9Z" fill="white"/><path d="M24 15v12m9-12v12" stroke="#9146ff" stroke-width="4"/></svg>'),
 ('Netflix','https://www.netflix.com','<svg viewBox="0 0 48 48"><path d="M12 3h9v42h-9m15-42h9v42h-9" fill="#a60014"/><path d="m12 3 15 42h9L21 3" fill="#ec0825"/></svg>'),
 ('Discord','https://discord.com','<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="23" fill="#5865f2"/><path d="M14 14 9 33l9 4 2-4h8l2 4 9-4-5-19-6-2-1 3h-6l-1-3Z" fill="white"/><ellipse cx="19" cy="25" rx="3" ry="4" fill="#5865f2"/><ellipse cx="29" cy="25" rx="3" ry="4" fill="#5865f2"/></svg>'),
-('Ajouter','https://nova.local/add',svg_icon('plus','#9876d6'))]
+('Ajouter','https://nova.local/add',svg_icon('plus','#5b9cf0'))]
 
 HOME = '''<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; form-action https://www.google.com; base-uri 'none'"><title>Nouvel onglet</title><style>
 *{box-sizing:border-box}body{margin:0;height:100vh;overflow:hidden;background:radial-gradient(ellipse at 50% 70%,#13062d 0,#030208 65%);color:#f3edff;font:16px 'Segoe UI',sans-serif}.backdrop{position:absolute;inset:0;pointer-events:none}.backdrop>svg{width:100%;height:100%}main{position:absolute;top:15.3%;left:50%;transform:translateX(-50%) scale(.93);transform-origin:top center;width:min(850px,85vw);text-align:center}.logo{width:190px;height:120px;margin:0 auto 13px;filter:drop-shadow(0 0 20px #7a14ff55)}h1{font-size:48px;font-weight:600;line-height:1.2;margin:12px 0 6px;background:linear-gradient(100deg,#b697f2,#fff 62%);background-clip:text;color:transparent}p{font-size:22px;color:#b8a4df;margin:6px 0 22px}form{display:flex;align-items:center;height:68px;padding:0 24px;border-radius:38px;background:linear-gradient(110deg,#100b20ee,#0b0815f5);border:1px solid #5a2585;box-shadow:0 0 50px #7015ff18}form>svg{width:26px;height:26px;margin-right:18px}input{min-width:0;flex:1;font:19px 'Segoe UI';color:#f1e9ff;background:transparent;outline:0;border:0}input::placeholder{color:#a38fc8}button{background:none;color:#d7c5ff;border:0;cursor:pointer}form button{width:30px;height:30px;padding:0}form button svg{width:100%;height:100%;transform:rotate(180deg)}.links{display:flex;justify-content:space-between;gap:20px;margin-top:50px}.links a{color:white;text-decoration:none;font-size:16px}.tile{width:108px;height:90px;display:grid;place-items:center;background:linear-gradient(140deg,#100a20,#17102bee);border:1px solid #402367;border-radius:25px;margin-bottom:8px;transition:border-color .15s,transform .15s}.tile:hover{border-color:#a045ff;transform:translateY(-3px)}.tile svg{width:48px;height:48px}.privacy{position:absolute;right:22px;top:26px;width:250px;border:1px solid #332047;border-radius:22px;background:#100c1bcc;padding:16px 18px;color:#e2d7f7;font-size:15px}.privacy .line{display:flex;align-items:center;gap:10px}.privacy small{display:block;color:#9d8eb5;font-size:13px;margin:12px 0 0 34px}.shield{width:25px;height:29px;background:#6722a5;clip-path:polygon(50% 0,95% 18%,87% 68%,50% 100%,13% 68%,5% 18%);display:grid;place-items:center;color:#fff}.settings{position:absolute;left:22px;bottom:24px;width:56px;height:56px;border:1px solid #502078;border-radius:19px;background:#100a1c;display:grid;place-items:center;box-shadow:0 0 25px #690f8b22}.settings svg{width:28px;height:28px}@media(max-height:580px){main{top:9%}.logo{height:85px;width:145px}h1{font-size:38px}.links{margin-top:30px}}@media(max-width:900px){.privacy{display:none}.tile{width:75px;height:75px}.links{gap:8px}}

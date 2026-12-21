@@ -83,7 +83,7 @@ class NovaMenu(QMenu):
         while owner is not None and not hasattr(owner,'private'):owner=owner.parentWidget() if hasattr(owner,'parentWidget') else None
         self._owner=owner
         if not getattr(owner,'private',False):
-            menu_style=menu_style.replace('#19191d','#17111f').replace('#393940','#34254a').replace('#303037','rgba(147,56,255,0.22)').replace('#33333b','#2a2038').replace('#dedee5','#ece4f8').replace('#92929f','#9d8fb6').replace('#f1f1f4','#ffffff').replace('#71717c','#6f6584')
+            menu_style=menu_style.replace('#19191d','#0d0f15').replace('#393940','#232733').replace('#303037','rgba(255,255,255,0.08)').replace('#33333b','#2a2038').replace('#dedee5','#ece4f8').replace('#92929f','#9d8fb6').replace('#f1f1f4','#ffffff').replace('#71717c','#6f6584')
             from ui import styled
             menu_style=styled(menu_style,owner)
         self.setStyleSheet(menu_style)

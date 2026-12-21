@@ -540,12 +540,12 @@ class Browser(Omnibox,Performance,Tabs,Reliability,Protection,Extras,Cloud,Featu
         state=(black,)+theme_state(self)+(self.data['preferences'].get('ui_scale',100),)
         if getattr(self,'_applied_theme',None)==state:return
         self._applied_theme=state
-        bg='#030304' if black else '#080611';bar='#08080b' if black else '#100c19'
-        self.setStyleSheet(styled(self._base_style+f'''QWidget#chrome,QWidget#titleBar{{background:{bg};border:0}}QToolBar{{background:{bar};border:0;padding:3px 14px;spacing:12px}}QToolButton{{background:transparent;border:0;padding:0;border-radius:9px}}QToolButton:hover{{background:rgba(132,76,185,23)}}QToolButton:pressed{{background:rgba(132,76,185,38)}}QToolButton#closeWindow:hover{{background:rgba(220,59,108,45)}}QTabBar{{background:transparent;border:0}}QTabBar::tab,QTabBar::tab:selected{{background:transparent;border:0;margin:0;padding:0 12px;height:42px;min-width:220px}}QMenu::item:selected{{background:{accent}44}}QLineEdit:focus{{border:1px solid {accent}}}QLineEdit#address{{background:#0c0915;border:1px solid #1d1530;border-radius:20px;padding:6px 12px;font-size:15px;color:#f3edff;selection-background-color:{accent}88}}QLineEdit#address:hover{{background:#0f0b1a}}QLineEdit#address:focus{{border:1px solid transparent;background:#100b1d}}QToolButton:hover{{background:rgba(150,90,230,34)}}''',self))
-        palette=self.tabs.palette();palette.setColor(QPalette.ColorRole.Window,ink(self,'#07060e'));self.tabs.setPalette(palette)
+        bg='#000000' if black else '#05060a';bar=bg  # Pulse: one flat surface for tabs + toolbar
+        self.setStyleSheet(styled(self._base_style+f'''QWidget#chrome,QWidget#titleBar{{background:{bg};border:0}}QToolBar{{background:{bar};border:0;border-bottom:1px solid rgba(255,255,255,10);padding:4px 12px 8px;spacing:6px}}QToolButton{{background:transparent;border:0;padding:0;border-radius:10px}}QToolButton:hover{{background:rgba(255,255,255,16)}}QToolButton:pressed{{background:rgba(255,255,255,26)}}QToolButton#closeWindow:hover{{background:#e5484d}}QTabBar{{background:transparent;border:0}}QTabBar::tab,QTabBar::tab:selected{{background:transparent;border:0;margin:0;padding:0 12px;height:42px;min-width:220px}}QMenu{{background:#0d0f15;color:#e8ebf1;border:1px solid rgba(255,255,255,20);border-radius:12px;padding:6px}}QMenu::item{{padding:8px 14px;border-radius:8px}}QMenu::item:selected{{background:rgba(255,255,255,18)}}QLineEdit#address{{background:#0d1017;border:1px solid rgba(255,255,255,14);border-radius:12px;padding:6px 12px;font-size:14px;color:#f4f6fa;selection-background-color:{accent}88}}QLineEdit#address:hover{{background:#10131b;border-color:rgba(255,255,255,22)}}QLineEdit#address:focus{{border:1px solid {accent};background:#0d1017}}''',self))
+        palette=self.tabs.palette();palette.setColor(QPalette.ColorRole.Window,ink(self,'#05060a'));self.tabs.setPalette(palette)
         for i in range(self.tabs.count()):
             view=self.tabs.widget(i)
-            if isinstance(view,QWebEngineView):view.page().setBackgroundColor(ink(self,'#07060e'))
+            if isinstance(view,QWebEngineView):view.page().setBackgroundColor(ink(self,'#05060a'))
         self.refresh_chrome_icons()
         self.top_tabs.setDrawBase(False)
     def set_theme(self,theme):
@@ -566,7 +566,7 @@ class Browser(Omnibox,Performance,Tabs,Reliability,Protection,Extras,Cloud,Featu
         """Toolbar and title-bar icons follow the light/dark theme."""
         if self.private:return
         from ui import generated_icon,ink
-        color=ink(self,'#e4dcf3').name()
+        color=ink(self,'#c3cad6').name()
         names={'Précédent':'back','Suivant':'forward','Actualiser':'reload','Accueil':'home','Téléchargements':'download','Extensions':'extensions','Compte Google':'profile','Paramètres':'settings','Menu Nova':'menu','Protection de ce site':'shield'}
         for action in self.bar.actions():
             name=names.get(action.text())
@@ -875,7 +875,7 @@ class Browser(Omnibox,Performance,Tabs,Reliability,Protection,Extras,Cloud,Featu
         if self._private_locked:return
         self.download_panel.show_panel(toggle=isinstance(checked,bool))
     def new_tab(self, url=None, *, popup=False, lazy=False, label=''):
-        view=NovaWebView(self); page=Page(self.profile,self);page.setBackgroundColor(QColor('#080808') if self.private else __import__('ui').ink(self,'#07060e')); view.setPage(page)
+        view=NovaWebView(self); page=Page(self.profile,self);page.setBackgroundColor(QColor('#080808') if self.private else __import__('ui').ink(self,'#05060a')); view.setPage(page)
         install_bridge(self,view)
         settings=page.settings()
         settings.setAttribute(QWebEngineSettings.WebAttribute.LocalContentCanAccessFileUrls, False)

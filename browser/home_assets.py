@@ -71,7 +71,7 @@ def build_home(template,shortcuts,data):
           f'.tile{{position:relative;overflow:hidden;transition:border-color .18s,transform .18s,box-shadow .25s}}'
           f'.links a:hover .tile{{box-shadow:0 8px 24px {glow}33;border-color:{glow}99;transform:translateY(-2px)}}'
           f'.links a{{transition:color .2s}}.links a:hover{{color:#fff}}')
-    if prefs.get('dynamic_wallpaper',True):
+    if prefs.get('dynamic_wallpaper',False):
         # Idea 45: the home light follows the time of day.
         import time as _t
         hour=_t.localtime().tm_hour
@@ -83,4 +83,24 @@ def build_home(template,shortcuts,data):
               '@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}')
     result=re.sub(r'<a class="privacy".*?</a>','',result,flags=re.S)
     css+='.settings{left:auto;right:22px;bottom:22px;width:44px;height:44px;display:grid;place-items:center;padding:0;border-radius:13px}.settings:after{display:block;margin:0}.settings svg{display:none}'
+    css+=PULSE_HOME.replace('ACC',glow)
     return result.replace('</style>',css+'</style>')
+
+# Nova 4.7: home page in the Clipz / Pulse style (flat #05060a, one blue light, hairline borders).
+PULSE_HOME='''body{background:#05060a;color:#f4f6fa;font:15px 'Segoe UI Variable Display','Segoe UI',sans-serif}
+.backdrop{background:radial-gradient(55% 38% at 50% -6%,ACC2e,transparent 72%)}.backdrop:after{display:none}
+main{top:20%;transform:translateX(-50%);width:min(680px,86vw)}
+.logo{width:92px;height:56px;margin:0 auto 18px;filter:drop-shadow(0 6px 22px ACC40)}
+h1{font-size:34px;font-weight:700;letter-spacing:-.02em;margin:0 0 6px;background:none;color:#f4f6fa;text-shadow:none}
+p{font-size:15px;color:#8b93a3;margin:0 0 28px}
+form{height:54px;padding:0 18px;border-radius:14px;background:#0d1017;border:1px solid rgba(255,255,255,.08);box-shadow:0 10px 30px rgba(0,0,0,.35)}
+form:focus-within{border-color:ACC;box-shadow:0 0 0 3px ACC26,0 10px 30px rgba(0,0,0,.35)}
+form>svg{width:19px;height:19px;margin-right:12px}input{font-size:15px;color:#f4f6fa}input::placeholder{color:#6b7280}
+form button{width:22px;height:22px}
+.links{margin-top:38px;gap:22px}.links a{font-size:12.5px;color:#8b93a3}.links a:hover{color:#f4f6fa}
+.tile{width:64px;height:64px;margin:0 auto 9px;border-radius:16px;background:#0d1017;border:1px solid rgba(255,255,255,.06);box-shadow:none}
+.tile svg,.tile .brandSprite{transform:scale(.72)}
+.links a:hover .tile{background:#141821;border-color:rgba(255,255,255,.14);box-shadow:none;transform:translateY(-2px)}
+.settings{background:#0d1017;border:1px solid rgba(255,255,255,.08);box-shadow:none;border-radius:12px}.settings:hover{background:#141821}
+.settings:after{display:none!important}.settings svg{display:block!important;width:20px;height:20px}
+body:before{display:none}'''

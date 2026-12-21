@@ -1,6 +1,6 @@
 from pathlib import Path
 from PySide6.QtCore import Qt,QSize,QRectF,QPoint,QPointF
-from PySide6.QtGui import QPainter,QColor,QPixmap,QIcon,QFont
+from PySide6.QtGui import QPainter,QColor,QPixmap,QIcon,QFont,QPen
 from PySide6.QtWidgets import (QDialog,QVBoxLayout,QHBoxLayout,QLabel,QPushButton,QLineEdit,
     QDialogButtonBox,QMessageBox as OriginalMessageBox,QTabBar,QToolButton,QGridLayout,QFrame)
 
@@ -18,7 +18,7 @@ def generated_icon(name,size=24,private=False,color=None):
         from design import svg_icon,ICONS
         symbol='shield' if name=='vpn' else name
         if symbol not in ICONS:return QIcon()
-        renderer=QSvgRenderer(QByteArray(svg_icon(symbol,color or ('#d9d9de' if private else '#e4dcf3'),width=1.9).encode()))
+        renderer=QSvgRenderer(QByteArray(svg_icon(symbol,color or ('#d9d9de' if private else '#c3cad6'),width=1.8).encode()))
         icon=QIcon()
         for density in (1,2):
             pixmap=QPixmap(size*density,size*density);pixmap.fill(Qt.GlobalColor.transparent)
@@ -27,7 +27,7 @@ def generated_icon(name,size=24,private=False,color=None):
         _icons[key]=icon
     return _icons[key]
 
-DIALOG_STYLE="""QDialog{background:#17171b;color:#eeeeef;border:1px solid #3a3a43;border-radius:12px}QLabel{color:#aaaab5;background:transparent;font-size:13px}QLabel#heading{color:#f0f0f2;font-size:21px;font-weight:600}QLineEdit{background:#100b1a;color:#ece4f8;border:1px solid #33244a;border-radius:10px;padding:10px;font-size:14px;min-width:250px}QLineEdit:focus{border-color:#9b6cf0}QPushButton{background:#22192f;color:#ece4f8;border:1px solid #3d2c57;border-radius:10px;padding:8px 16px;font-size:13px}QPushButton:hover{background:#2e2142;border-color:#9b6cf0}QPushButton#primary{background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #7c3dff,stop:1 #a15cff);color:white;border:0;font-weight:600}QPushButton#primary:hover{background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #8d52ff,stop:1 #b679ff)}QPushButton#quiet{background:transparent;border:0;padding:6px;color:#b7b7c2}QPlainTextEdit{background:#111114;color:#dddde2;border:1px solid #3c3c43;border-radius:8px;padding:10px}QCheckBox{color:#bbbcc4;font-size:12px}"""
+DIALOG_STYLE="""QDialog{background:#0b0d13;color:#eeeeef;border:1px solid #232733;border-radius:14px}QLabel{color:#aaaab5;background:transparent;font-size:13px}QLabel#heading{color:#f0f0f2;font-size:21px;font-weight:600}QLineEdit{background:#100b1a;color:#ece4f8;border:1px solid #33244a;border-radius:10px;padding:10px;font-size:14px;min-width:250px}QLineEdit:focus{border-color:#9b6cf0}QPushButton{background:#161a22;color:#e8ebf1;border:1px solid #2a2f3b;border-radius:17px;padding:8px 18px;font-size:13px}QPushButton:hover{background:#1f2430;border-color:#3a4150}QPushButton#primary{background:#ffffff;color:#05060a;border:0;border-radius:17px;font-weight:600}QPushButton#primary:hover{background:#dfe6f2}QPushButton#quiet{background:transparent;border:0;padding:6px;color:#b7b7c2}QPlainTextEdit{background:#111114;color:#dddde2;border:1px solid #3c3c43;border-radius:8px;padding:10px}QCheckBox{color:#bbbcc4;font-size:12px}"""
 
 class NovaDialog(QDialog):
     def __init__(self,parent,title,subtitle='',symbol=None):
@@ -125,7 +125,7 @@ class ShortcutDialog(NovaDialog):
 class NovaTabBar(QTabBar):
     def __init__(self,parent=None):
         super().__init__(parent);self.setDrawBase(False);self.setIconSize(QSize(18,18));self.setMouseTracking(True)
-        self.setStyleSheet('QTabBar{background:transparent;border:0}QTabBar::tab{height:42px;min-width:220px;padding:0 12px;margin:0;border:0;background:transparent}QTabBar QToolButton{background:transparent;border:0;border-radius:8px;padding:0}QTabBar QToolButton:hover{background:rgba(130,70,200,30)}')
+        self.setStyleSheet('QTabBar{background:transparent;border:0}QTabBar::tab{height:42px;min-width:220px;padding:0 12px;margin:0;border:0;background:transparent}QTabBar QToolButton{background:transparent;border:0;border-radius:8px;padding:0}QTabBar QToolButton:hover{background:rgba(255,255,255,18)}')
         self.hover_index=-1;self.browser=None;self._ticker=None
     def attach(self,browser):
         self.browser=browser
@@ -162,7 +162,7 @@ class NovaTabBar(QTabBar):
             pill=QRectF(rect).adjusted(2,9,-2,-8)
             if selected:self.paint_selected(painter,pill)
             elif i==self.hover_index:
-                painter.setPen(Qt.PenStyle.NoPen);painter.setBrush(QColor(255,255,255,12) if getattr(self,'private_mode',False) else QColor(150,90,230,26));painter.drawRoundedRect(pill,14,14)
+                painter.setPen(Qt.PenStyle.NoPen);painter.setBrush(QColor(255,255,255,10));painter.drawRoundedRect(pill,10,10)
             progress=getattr(view,'_load_progress',None) if view is not None else None
             if progress is not None:
                 from glow import accent
@@ -179,26 +179,16 @@ class NovaTabBar(QTabBar):
             if narrow:continue
             if state:
                 painter.setPen(ink(self.browser,'#b68bdd'));painter.drawText(rect.adjusted(0,0,-33,0),Qt.AlignmentFlag.AlignVCenter|Qt.AlignmentFlag.AlignRight,state)
-            painter.setPen(ink(self.browser,'#eeeeee' if selected else '#999999') if getattr(self,'private_mode',False) else ink(self.browser,'#eee5fa' if selected else '#a89bbf'))
+            painter.setPen(ink(self.browser,'#eeeeee' if selected else '#999999') if getattr(self,'private_mode',False) else QColor('#f4f6fa' if selected else '#8b93a3'))
             textRect=rect.adjusted(47 if getattr(self,'show_icons',True) else 17,0,-54 if state else -34,0)
             text=painter.fontMetrics().elidedText(self.tabText(i),Qt.TextElideMode.ElideRight,textRect.width())
-            if selected and not getattr(self,'private_mode',False):
-                from glow import glowing_text,accent,lighter
-                glowing_text(painter,textRect,Qt.AlignmentFlag.AlignVCenter|Qt.AlignmentFlag.AlignLeft,text,ink(self.browser,'#fbf6ff'),lighter(accent(self.browser),140),1.0,55)
-            else:painter.drawText(textRect,Qt.AlignmentFlag.AlignVCenter|Qt.AlignmentFlag.AlignLeft,text)
+            painter.drawText(textRect,Qt.AlignmentFlag.AlignVCenter|Qt.AlignmentFlag.AlignLeft,text)
     def paint_selected(self,painter,pill):
-        from glow import accent,tint,lighter,blob
-        from PySide6.QtGui import QPainterPath,QLinearGradient,QPen
-        private=getattr(self,'private_mode',False);color=ink(self.browser,'#9a9aa2') if private else accent(self.browser)
-        path=QPainterPath();path.addRoundedRect(pill,15,15)
-        fill=QLinearGradient(pill.topLeft(),pill.bottomLeft());fill.setColorAt(0,ink(self.browser,'#2a2a2e' if private else '#24163a'));fill.setColorAt(1,ink(self.browser,'#1e1e22' if private else '#170f26'))
-        painter.save();painter.fillPath(path,fill);painter.setClipPath(path)
-        blob(painter,QPointF(pill.center().x(),pill.bottom()),pill.height()*1.2,color,18 if private else 32)
-        painter.setClipping(False)
-        painter.setPen(QPen(tint(lighter(color,130),55 if private else 70),1));painter.setBrush(Qt.BrushStyle.NoBrush);painter.drawPath(path)
-        line=QRectF(pill.left()+18,pill.bottom()-1.5,pill.width()-36,2)
-        grad=QLinearGradient(line.topLeft(),line.topRight());grad.setColorAt(0,tint(color,0));grad.setColorAt(.5,tint(lighter(color,140),170));grad.setColorAt(1,tint(color,0))
-        painter.fillRect(line,grad)
+        """Pulse tab: flat raised surface, hairline border, short accent bar underneath."""
+        from glow import accent
+        painter.save();painter.setPen(QPen(QColor(255,255,255,20),1));painter.setBrush(QColor(255,255,255,17));painter.drawRoundedRect(pill,10,10)
+        if not getattr(self,'private_mode',False):
+            painter.setPen(Qt.PenStyle.NoPen);painter.setBrush(accent(self.browser));painter.drawRoundedRect(QRectF(pill.center().x()-12,pill.bottom()-2.5,24,2.5),1.2,1.2)
         painter.restore()
 
 
@@ -221,10 +211,14 @@ def theme_state(browser):
 @_lru(maxsize=4096)
 def _map_rgb(r,g,b,light,accent):
     color=QColor(r,g,b);h,s,l,_=color.getHslF()
-    if accent!='#9338ff' and h>=0 and s>.12 and .64<=h<=.88:
-        ah,asat,_,_=QColor(accent).getHslF()
-        if ah>=0 and asat>.15:h=(ah+(h-_BASE_HUE))%1.0
-        if l<.22:s*=.45  # dark surfaces: blue-grey like Clipz
+    if h>=0 and s>.12 and .64<=h<=.88:  # old Nova violet -> exact Clipz / Pulse palette
+        if l<.3:h,s=.625,min(s,.3)                       # surfaces: #05060a family
+        elif l>.8:h,s=.6,min(s,.25)                      # text: cool white
+        elif s<.45:h,s=.6,min(s,.14)                     # muted text / borders: cool grey
+        else:
+            c=QColor(accent) if l>=.5 else (QColor('#2563d9') if accent==DEFAULT_ACCENT else QColor(accent).darker(140))
+            if not light:return c.red(),c.green(),c.blue()
+            h,s,l,_=c.getHslF()
     if light and not (s>.45 and .3<l<.72):
         l=1.0-l
         if l>.85:s*=.55
