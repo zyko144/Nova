@@ -75,7 +75,7 @@ def bind_preference(browser,control,key,default=False,callback=None):
     return control
 
 # Point 20: one soft colour per settings section (kept readable in light theme).
-SECTION_COLORS={'palette':'#d6a6ff','tabs':'#9fb4ff','shield':'#7fe0b5','download':'#7fd3ff','extensions':'#ffb38a','search':'#c7b8ff','performance':'#ffd36e','profile':'#ff9ec7','info':'#b6c2d6','key':'#ffc980'}
+SECTION_COLORS={k:'#c2ccdc' for k in ('palette','tabs','shield','download','extensions','search','performance','profile','info','key')}
 
 class InternalPage(QWidget):
     def __init__(self,path,title,browser):
@@ -313,7 +313,7 @@ class SettingsPage(InternalPage):
         from glow import GlowNavDelegate
         private=getattr(browser,'private',False)
         for name,ico in self.sections:
-            item=QListWidgetItem(menu_icon(ico,22,'#cfcfd4' if private else ink(browser,SECTION_COLORS.get(ico,'#cdb4f6')).name()),'Compte Google' if name=='Compte et synchronisation' else name);item.setData(Qt.ItemDataRole.UserRole,ico);item.setToolTip(name);item.setSizeHint(QSize(240,GlowNavDelegate.ROW));self.nav.addItem(item)
+            item=QListWidgetItem(menu_icon(ico,22,'#cfcfd4' if private else ink(browser,SECTION_COLORS.get(ico,'#c2ccdc')).name()),'Compte Google' if name=='Compte et synchronisation' else name);item.setData(Qt.ItemDataRole.UserRole,ico);item.setToolTip(name);item.setSizeHint(QSize(240,GlowNavDelegate.ROW));self.nav.addItem(item)
         self.nav.item(3).setHidden(True)
         self.nav.setStyleSheet('QListWidget{padding:0;margin:0;border:0;background:transparent;outline:0}QListWidget::item{margin:0;padding:0;border:0;background:transparent}')
         self.nav_delegate=GlowNavDelegate(self.nav,browser);self.nav.setItemDelegate(self.nav_delegate)
@@ -346,7 +346,7 @@ class SettingsPage(InternalPage):
         from menus import menu_icon
         for i in range(self.nav.count()):
             item=self.nav.item(i);ico=item.data(Qt.ItemDataRole.UserRole)
-            if ico and not self.browser.private:item.setIcon(menu_icon(ico,22,ink(self.browser,SECTION_COLORS.get(ico,'#cdb4f6')).name()))
+            if ico and not self.browser.private:item.setIcon(menu_icon(ico,22,ink(self.browser,SECTION_COLORS.get(ico,'#c2ccdc')).name()))
     def animate_section(self,*_):
         from motion import enabled
         if self.isVisible() and enabled(self.browser):self.section_fade.play()
@@ -386,10 +386,10 @@ class SettingsPage(InternalPage):
             row.addStretch();controls.addLayout(row);controls.addWidget(text('Couleur d’accent'))
             colors=QHBoxLayout();colors.setSpacing(12);swatches=[]
             def paint_swatches():
-                current=str(b.data['preferences'].get('accent','#9338ff')).lower()
+                current=str(b.data['preferences'].get('accent','#5b9cf0')).lower()
                 for value,button in swatches:button.setStyleSheet(f'QPushButton{{background:{value};border-radius:16px;border:{"3px solid #ffffff" if value==current else "2px solid #281d38"};padding:0}}QPushButton:hover{{border:2px solid #d9c8ff}}')
             def choose(value):b.set_accent(value);paint_swatches()
-            for color in ['#9338ff','#5264ff','#11b3ec','#e535a4','#f04469','#f29932','#20bd86']:
+            for color in ['#5b9cf0','#9338ff','#11b3ec','#e535a4','#f04469','#f29932','#20bd86']:
                 btn=QPushButton();btn.setFixedSize(32,32);btn.setProperty('nova_fixed_colors',True);btn.setCursor(Qt.CursorShape.PointingHandCursor);btn.setToolTip(color);btn.clicked.connect(lambda checked=False,v=color:choose(v));colors.addWidget(btn);swatches.append((color,btn))
             paint_swatches()
             colors.addStretch();controls.addLayout(colors);appearance.addLayout(controls,1);c.addLayout(appearance)

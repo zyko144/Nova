@@ -205,7 +205,8 @@ class NovaTabBar(QTabBar):
 # ---- Nova colour engine: accent hue, light theme and private grey ----
 import re as _re
 from functools import lru_cache as _lru
-_BASE_HUE=275/360  # Nova violet (#9338ff)
+_BASE_HUE=275/360  # Nova violet (#9338ff), source hue of every stylesheet
+DEFAULT_ACCENT='#5b9cf0'  # Clipz / Pulse blue
 
 def theme_state(browser):
     """(private, light, accent) describing how colours must be rendered."""
@@ -213,8 +214,8 @@ def theme_state(browser):
     prefs={}
     try:prefs=browser.data.get('preferences',{})
     except AttributeError:pass
-    accent=str(prefs.get('accent','#9338ff'))
-    if not _re.fullmatch(r'#[0-9a-fA-F]{6}',accent):accent='#9338ff'
+    accent=str(prefs.get('accent',DEFAULT_ACCENT))
+    if not _re.fullmatch(r'#[0-9a-fA-F]{6}',accent):accent=DEFAULT_ACCENT
     return (private,prefs.get('theme')=='light' and not private,accent.lower())
 
 @_lru(maxsize=4096)
@@ -223,6 +224,7 @@ def _map_rgb(r,g,b,light,accent):
     if accent!='#9338ff' and h>=0 and s>.12 and .64<=h<=.88:
         ah,asat,_,_=QColor(accent).getHslF()
         if ah>=0 and asat>.15:h=(ah+(h-_BASE_HUE))%1.0
+        if l<.22:s*=.45  # dark surfaces: blue-grey like Clipz
     if light and not (s>.45 and .3<l<.72):
         l=1.0-l
         if l>.85:s*=.55
@@ -233,7 +235,6 @@ def styled(style,browser):
     """Apply accent, light theme or private grey to a stylesheet / HTML string."""
     private,light,accent=theme_state(browser)
     if private:return neutral_style(style)
-    if not light and accent=='#9338ff':return style
     def hexed(match):
         value=match.group()[1:]
         if len(value)==3:value=''.join(ch*2 for ch in value)

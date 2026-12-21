@@ -1,4 +1,4 @@
-LOGO = '''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 120"><defs><linearGradient id="n" x2=".8" y2="1"><stop stop-color="#bd57ff"/><stop offset=".5" stop-color="#8d17ff"/><stop offset="1" stop-color="#6500ed"/></linearGradient></defs><path fill="url(#n)" d="M4 108C21 77 44 13 72 9c32-5 36 60 49 58 14-3 47-54 75-60-24 39-48 100-79 101-31 1-31-60-44-61C59 46 36 91 4 108Z"/><path fill="#360083" d="M4 108 63 62c12-10 16 4 27 18-9-32-13-48-24-29Z"/><path fill="#420098" d="M97 24c16 36 19 48 30 35l69-52-71 30c-9 3-19-4-28-13Z"/></svg>'''
+LOGO = '''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 120"><defs><linearGradient id="n" x2=".8" y2="1"><stop stop-color="#8cc4ff"/><stop offset=".5" stop-color="#4f8ff0"/><stop offset="1" stop-color="#2563d9"/></linearGradient></defs><path fill="url(#n)" d="M4 108C21 77 44 13 72 9c32-5 36 60 49 58 14-3 47-54 75-60-24 39-48 100-79 101-31 1-31-60-44-61C59 46 36 91 4 108Z"/><path fill="#0b2a63" d="M4 108 63 62c12-10 16 4 27 18-9-32-13-48-24-29Z"/><path fill="#0f3478" d="M97 24c16 36 19 48 30 35l69-52-71 30c-9 3-19-4-28-13Z"/></svg>'''
 
 def render_home(data):
     from home_assets import build_home

@@ -1,3 +1,10 @@
+## 4.7.0 — Nova en bleu, style Clipz
+
+- Nouveau bleu Nova (le même que Clipz et le launcher) à la place du violet : logo, accueil, barre d’adresse, menus et paramètres.
+- Fonds sombres gris-bleu, plus neutres.
+- Menu de gauche des paramètres refait : icônes unies, sélection discrète avec un repère blanc lumineux.
+- Le violet reste disponible dans les couleurs d’accent.
+
 ## 4.6.0 — Nova plus rapide et plus stable
 
 - Correction d’un plantage du moteur web et d’erreurs au clic, causés par un filtre d’événements global.

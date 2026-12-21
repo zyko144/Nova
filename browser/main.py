@@ -208,6 +208,7 @@ class Browser(Omnibox,Performance,Tabs,Reliability,Protection,Extras,Cloud,Featu
         self.data.setdefault('shortcuts',[])
         self.data.setdefault('hidden_shortcuts',[])
         self.data.setdefault('preferences',{'theme':'violet','tab_icons':True,'adblock':True,'webrtc_public':True})
+        if not self.data['preferences'].get('accent_blue'):self.data['preferences'].update(accent_blue=True,accent='#5b9cf0') if self.data['preferences'].get('accent','#9338ff')=='#9338ff' else self.data['preferences'].update(accent_blue=True)  # 4.7: Clipz blue replaces the old violet default
         if private:
             self.data['welcome_completed']=True;self.data['preferences'].update(theme='black',accent='#bbbbbb',search_engine='Google',ai_suggestions=False)
         if not self.data.get('speed_first_v1'):
@@ -533,8 +534,8 @@ class Browser(Omnibox,Performance,Tabs,Reliability,Protection,Extras,Cloud,Featu
         if getattr(self,'private',False) and hasattr(self,'_base_style'):
             self.private_theme();return
         black=self.data.get('preferences',{}).get('theme')=='black'
-        accent=self.data['preferences'].get('accent','#9338ff')
-        if not re.fullmatch(r'#[0-9a-fA-F]{6}',str(accent)):accent='#9338ff'
+        accent=self.data['preferences'].get('accent','#5b9cf0')
+        if not re.fullmatch(r'#[0-9a-fA-F]{6}',str(accent)):accent='#5b9cf0'
         from ui import styled,theme_state,ink
         state=(black,)+theme_state(self)+(self.data['preferences'].get('ui_scale',100),)
         if getattr(self,'_applied_theme',None)==state:return

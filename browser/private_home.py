@@ -1,6 +1,6 @@
 from design import LOGO,svg_icon
 
-PRIVATE_LOGO=LOGO.replace('#bd57ff','#eeeeee').replace('#8d17ff','#b0b0b0').replace('#6500ed','#777777').replace('#360083','#3c3c3c').replace('#420098','#555555')
+PRIVATE_LOGO=LOGO.replace('#8cc4ff','#eeeeee').replace('#4f8ff0','#b0b0b0').replace('#2563d9','#777777').replace('#0b2a63','#3c3c3c').replace('#0f3478','#555555')
 
 def render_private():
     return '''<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="color-scheme" content="dark"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; form-action https://www.google.com; base-uri 'none'"><title>Navigation privée</title><style>

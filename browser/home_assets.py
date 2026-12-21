@@ -53,7 +53,7 @@ def build_home(template,shortcuts,data):
     result=result.replace('<div class="privacy">','<a class="privacy" href="https://nova.local/vpn" style="text-decoration:none">').replace('</small></div><main>','</small></a><main>')
     prefs=data.get('preferences',{})
     if prefs.get('theme')=='black':css+='body{background:#020203}.backdrop{opacity:.2}.tile,form,.privacy{background:#09080ddf}'
-    accent=prefs.get('accent','#9338ff')
+    accent=prefs.get('accent','#5b9cf0')
     if re.fullmatch(r'#[0-9a-fA-F]{6}',accent):css+=f'form{{border-color:{accent}66}}.tile:hover{{border-color:{accent}}}'
     engine=prefs.get('search_engine','Nova Search')
     if engine=='Nova Search':result=result.replace('https://www.google.com/search',escape(data.get('nova_search_base','https://nova.local/')+'search',quote=True))
@@ -64,7 +64,7 @@ def build_home(template,shortcuts,data):
     from home_suggestions import decorate
     result=decorate(result,data)
     css+=':root{color-scheme:dark}'
-    glow=accent if re.fullmatch(r'#[0-9a-fA-F]{6}',str(accent)) else '#9338ff'
+    glow=accent if re.fullmatch(r'#[0-9a-fA-F]{6}',str(accent)) else '#5b9cf0'
     css+=(f'.backdrop:after{{content:"";position:absolute;inset:-20%;background:radial-gradient(45% 35% at 50% 0%,{glow}26,transparent 70%);filter:blur(16px);pointer-events:none}}'
           f'h1{{text-shadow:0 0 28px {glow}33}}'
           f'form{{position:relative;transition:border-color .2s,box-shadow .25s}}form:focus-within{{border-color:{glow}cc;box-shadow:0 0 0 1px {glow}55,0 8px 30px {glow}33}}'

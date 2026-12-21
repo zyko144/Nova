@@ -8,7 +8,7 @@ Private windows use neutral grey.
 import time
 from PySide6.QtCore import Qt,QRectF,QPointF,QSize,QEvent,QObject,QVariantAnimation,QEasingCurve
 from PySide6.QtGui import (QColor,QPainter,QPainterPath,QLinearGradient,QRadialGradient,QPen,QBrush,QFont)
-from ui import ink
+from ui import ink,DEFAULT_ACCENT
 from PySide6.QtWidgets import QWidget,QStyledItemDelegate,QStyle,QLabel,QGraphicsDropShadowEffect
 
 _motion_cache={}
@@ -25,10 +25,10 @@ def animated(browser):
 def accent(browser):
     if browser is not None and getattr(browser,'private',False):return QColor('#b5b5bd')
     value=''
-    try:value=browser.data['preferences'].get('accent','#9338ff')
+    try:value=browser.data['preferences'].get('accent',DEFAULT_ACCENT)
     except (AttributeError,KeyError,TypeError):pass
-    color=QColor(value or '#9338ff')
-    return color if color.isValid() else QColor('#9338ff')
+    color=QColor(value or DEFAULT_ACCENT)
+    return color if color.isValid() else QColor(DEFAULT_ACCENT)
 
 def tint(color,alpha):
     c=QColor(color);c.setAlpha(max(0,min(255,int(alpha))));return c
@@ -114,18 +114,16 @@ class GlowNavDelegate(QStyledItemDelegate):
         painter.save();painter.setRenderHint(QPainter.RenderHint.Antialiasing);painter.setRenderHint(QPainter.RenderHint.TextAntialiasing)
         private=getattr(self.browser,'private',False);color=accent(self.browser)
         rect=QRectF(option.rect);selected=bool(option.state&QStyle.StateFlag.State_Selected);hover=bool(option.state&QStyle.StateFlag.State_MouseOver)
-        pill=QRectF(rect.left()-20,rect.top()+3,rect.width()+20-10,rect.height()-6)
+        pill=QRectF(rect.left()+8,rect.top()+3,rect.width()-18,rect.height()-6)
         path=QPainterPath();path.addRoundedRect(pill,12,12)
-        if selected:
-            painter.setClipPath(path)
-            fill=QLinearGradient(pill.topLeft(),pill.topRight())
-            fill.setColorAt(0,tint(color,60));fill.setColorAt(1,tint(color,14))
-            painter.fillPath(path,QBrush(fill))
-            blob(painter,QPointF(rect.left()+110,rect.center().y()),rect.height()*1.4,color,38)
-            painter.setClipping(False)
-            painter.setPen(QPen(tint(lighter(color,130),55),1));painter.setBrush(Qt.BrushStyle.NoBrush);painter.drawPath(path)
+        if selected:  # Clipz / Pulse rail: soft white surface + white pill with accent glow
+            painter.fillPath(path,QColor(255,255,255,16))
+            painter.setPen(QPen(QColor(255,255,255,22),1));painter.setBrush(Qt.BrushStyle.NoBrush);painter.drawPath(path)
+            bar=QRectF(rect.left()+1,rect.center().y()-10,3.5,20)
+            blob(painter,bar.center(),18,color,70)
+            painter.setPen(Qt.PenStyle.NoPen);painter.setBrush(QColor('#ffffff'));painter.drawRoundedRect(bar,2,2)
         elif hover:
-            painter.fillPath(path,tint(color,20))
+            painter.fillPath(path,QColor(255,255,255,9))
         icon=index.data(Qt.ItemDataRole.DecorationRole)
         if icon is not None:
             icon.paint(painter,QRectF(rect.left()+22,rect.center().y()-11,22,22).toRect(),Qt.AlignmentFlag.AlignCenter)
@@ -134,7 +132,7 @@ class GlowNavDelegate(QStyledItemDelegate):
         textRect=QRectF(rect.left()+56,rect.top(),rect.width()-70,rect.height())
         label=painter.fontMetrics().elidedText(label,Qt.TextElideMode.ElideRight,int(textRect.width()))
         flags=Qt.AlignmentFlag.AlignVCenter|Qt.AlignmentFlag.AlignLeft
-        if selected:glowing_text(painter,textRect,flags,label,ink(self.browser,'#ffffff'),lighter(color,140),1.0,45)
+        if selected:painter.setPen(QColor('#ffffff'));painter.drawText(textRect,flags,label)
         else:
             painter.setPen(ink(self.browser,'#d8d8de' if private else ('#efe6fb' if hover else '#c3b8d4')));painter.drawText(textRect,flags,label)
         painter.restore()
