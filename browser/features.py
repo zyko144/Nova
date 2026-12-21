@@ -159,7 +159,8 @@ class Features:
         destination=host_of(source);current=host_of(self.current().url().toString())
         if destination and current and destination!=current:
             self.local_event(self.current(),'Téléchargement redirigé vers '+destination);self.updater.notify('Destination du téléchargement',current+' → '+destination)
-        warning=download_warning(name)
+        from security import deceptive_download
+        warning=deceptive_download(name)
         if warning and NovaMessage.question(self,'Vérifier le téléchargement',name+'\n'+warning+'\nSource : '+host_of(source)+'\n\nEnregistrer quand même ?')!=NovaMessage.StandardButton.Yes:return False
         return True
     def translate_french(self,selection=''):
@@ -254,7 +255,7 @@ class Features:
         if kind=='site-notification':
             ident=str(data.get('id',''));origin=str(data.get('origin',''));key=(view,ident)
             def clicked():view.send('notification-result',json.dumps({'id':ident,'action':'click'}))
-            toast=self.updater.notify(str(data.get('title','Notification'))[:160] if not getattr(self,'streamer',False) else 'Notification',host_of(origin)+'\n'+(str(data.get('body',''))[:700] if not getattr(self,'streamer',False) else 'Contenu masqué (mode streamer)'),clicked,action_text='Ouvrir',symbol='info',silent=bool(data.get('silent')))
+            toast=self.updater.notify(str(data.get('title','Notification'))[:160] if not getattr(self,'streamer',False) else 'Notification',host_of(origin)+'\n'+(str(data.get('body',''))[:700] if not getattr(self,'streamer',False) else 'Contenu masqué (mode streamer)'),clicked,site=True,action_text='Ouvrir',symbol='info',silent=bool(data.get('silent')))
             if toast:
                 self._site_toasts=getattr(self,'_site_toasts',{});self._site_toasts[key]=toast
                 def closed():
@@ -346,7 +347,7 @@ class Features:
         return {'AudioCapture':'microphone','MediaAudioCapture':'microphone','VideoCapture':'camera','MediaVideoCapture':'camera','MediaAudioVideoCapture':'camera_microphone','Geolocation':'location','Notifications':'notifications'}.get(kind,kind)
     def present_site_notification(self,notification):
         if self._private_locked or self.presentation:notification.close();return
-        toast=self.updater.notify(notification.title()[:160] if not getattr(self,'streamer',False) else 'Notification',notification.origin().host()+'\n'+(notification.message()[:700] if not getattr(self,'streamer',False) else 'Contenu masqué (mode streamer)'),notification.click,action_text='Ouvrir',symbol='info')
+        toast=self.updater.notify(notification.title()[:160] if not getattr(self,'streamer',False) else 'Notification',notification.origin().host()+'\n'+(notification.message()[:700] if not getattr(self,'streamer',False) else 'Contenu masqué (mode streamer)'),notification.click,site=True,action_text='Ouvrir',symbol='info')
         if toast:
             toast._web_notification=notification;notification.show();toast.closed.connect(notification.close);notification.closed.connect(toast.close)
         else:notification.close()

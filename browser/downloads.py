@@ -53,7 +53,7 @@ class DownloadRow(QWidget):
     def open_file(self):
         if self.item.state().name!='DownloadCompleted':return
         if not self.path.is_file():self.panel.browser.updater.notify('Fichier introuvable',self.path.name+' a été déplacé ou supprimé.');return
-        from security import download_warning
+        from security import deceptive_download as download_warning
         from ui import NovaMessage
         if download_warning(self.path.name) and NovaMessage.question(self.panel.browser,'Ouvrir le fichier',self.path.name+'\nOuvrir ce fichier téléchargé ?')!=NovaMessage.StandardButton.Yes:return
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.path)))

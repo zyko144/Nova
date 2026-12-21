@@ -93,13 +93,12 @@ class AddressGlow(QWidget):
         return False
     def paintEvent(self,event):
         painter=QPainter(self);painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        color=accent(self.browser);r=QRectF(self.rect()).adjusted(1,1,-1,-1);radius=r.height()/2;v=self.fade.value
+        color=accent(self.browser);r=QRectF(self.rect()).adjusted(.5,.5,-.5,-.5);radius=12;v=self.fade.value
         painter.setBrush(Qt.BrushStyle.NoBrush)
         if v>0:
-            painter.setPen(QPen(tint(color,40*v),4));painter.drawRoundedRect(r.adjusted(1,1,-1,-1),radius,radius)
-            painter.setPen(QPen(tint(lighter(color,120),190*v),1.2));painter.drawRoundedRect(r,radius,radius)
+            pass  # the field's own 1px accent border is the focus ring (no second outline)
         elif self.field.underMouse():
-            painter.setPen(QPen(tint(color,60),1));painter.drawRoundedRect(r,radius,radius)
+            pass
 
 
 class GlowNavDelegate(QStyledItemDelegate):

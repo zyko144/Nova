@@ -7,6 +7,9 @@
 - Page d’accueil épurée : plus de vagues, une seule lumière bleue douce.
 - Paramètres refaits : menu de gauche plus fin avec repère blanc, cartes et réglages plus sobres.
 - Le violet reste disponible dans les couleurs d’accent.
+- Beaucoup moins de notifications : Nova ne prévient plus pour les favoris, la fin d’un téléchargement, la mise en pause, les fenêtres bloquées, etc. Restent les notifications des sites, la reprise après plantage et les vraies erreurs.
+- Plus de question pour ouvrir ou enregistrer un installateur (.exe) normal : seuls les fichiers piégés (fausse extension) demandent confirmation.
+- Barre d’adresse : coins arrondis nets, un seul contour bleu quand on écrit.
 - Plus léger : la page Nouvel onglet passe de 306 Ko à 84 Ko, styles mis en cache.
 
 ## 4.6.0 — Nova plus rapide et plus stable

@@ -139,8 +139,11 @@ class Updater(QObject):
         self.browser.data['last_version']=VERSION;self.browser.save();self.check()
     def focused(self,state):
         if state==Qt.ApplicationState.ApplicationActive and time.monotonic()-self.checked_at>60:self.check()
-    def notify(self,title,message,callback=None,action_text='Voir la mise à jour',symbol='download',silent=False,mascot=False):
+    # 4.7: Nova stays quiet. Only site notifications, crash recovery and failed actions are shown.
+    KEEP={'Installation impossible','Fichier introuvable','Capture impossible','Nova s’est fermé de façon inattendue'}
+    def notify(self,title,message,callback=None,action_text='Voir la mise à jour',symbol='download',silent=False,mascot=False,site=False):
         if getattr(self.browser,'_private_locked',False):return
+        if not site and title not in self.KEEP:return
         if self.browser.presentation and title!='Mode présentation':return
         if self.toast:
             try:self.toast.close()

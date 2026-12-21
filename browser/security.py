@@ -48,6 +48,11 @@ def download_warning(name):
         return 'Ce type de fichier peut exécuter du code sur votre appareil.'
     return ''
 
+def deceptive_download(name):
+    """Only tricks (hidden extension, reversed name) deserve a prompt; a normal .exe does not."""
+    warning=download_warning(name)
+    return '' if warning.startswith('Ce type de fichier') else warning
+
 def sensitive_link(url):
     try:
         p=urlsplit(url)

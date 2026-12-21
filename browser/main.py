@@ -674,7 +674,7 @@ class Browser(Omnibox,Performance,Tabs,Reliability,Protection,Extras,Cloud,Featu
         if isinstance(view,MediaView):
             if view.ready:view.send('adblock-settings')
             else:view.readyChanged.connect(lambda:view.send('adblock-settings'))
-    def clear_cache(self):self.profile.clearHttpCache();QMessageBox.information(self,'Cache vidé','Le cache du moteur classique a été vidé. Vos favoris et connexions sont conservés.')
+    def clear_cache(self):self.profile.clearHttpCache();return;QMessageBox.information(self,'Cache vidé','Le cache du moteur classique a été vidé. Vos favoris et connexions sont conservés.')
     def clear_cookies(self):
         if QMessageBox.question(self,'Effacer les cookies','Les sites du moteur classique seront déconnectés. Continuer ?')==QMessageBox.StandardButton.Yes:self.profile.cookieStore().deleteAllCookies()
     def sleep_tabs(self):
@@ -686,7 +686,7 @@ class Browser(Omnibox,Performance,Tabs,Reliability,Protection,Extras,Cloud,Featu
         return count
     def optimize(self):
         self.profile.clearHttpCache();count=self.sleep_tabs()
-        QMessageBox.information(self,'Optimisation terminée',f'Cache classique vidé et {count} onglet(s) classique(s) inactif(s) mis en veille. Les lecteurs vidéo et connexions sont conservés.')
+        return count;QMessageBox.information(self,'Optimisation terminée',f'Cache classique vidé et {count} onglet(s) classique(s) inactif(s) mis en veille. Les lecteurs vidéo et connexions sont conservés.')
     def toggle_maximized(self): self.showNormal() if self.isMaximized() else self.showMaximized()
     def resizeEvent(self,event):
         if getattr(self,'_lock_overlay',None):self._lock_overlay.setGeometry(self.rect())
