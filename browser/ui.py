@@ -27,7 +27,7 @@ def generated_icon(name,size=24,private=False,color=None):
         _icons[key]=icon
     return _icons[key]
 
-DIALOG_STYLE="""QDialog{background:#0b0d13;color:#eeeeef;border:1px solid #232733;border-radius:14px}QLabel{color:#aaaab5;background:transparent;font-size:13px}QLabel#heading{color:#f0f0f2;font-size:21px;font-weight:600}QLineEdit{background:#100b1a;color:#ece4f8;border:1px solid #33244a;border-radius:10px;padding:10px;font-size:14px;min-width:250px}QLineEdit:focus{border-color:#9b6cf0}QPushButton{background:#161a22;color:#e8ebf1;border:1px solid #2a2f3b;border-radius:17px;padding:8px 18px;font-size:13px}QPushButton:hover{background:#1f2430;border-color:#3a4150}QPushButton#primary{background:#ffffff;color:#05060a;border:0;border-radius:17px;font-weight:600}QPushButton#primary:hover{background:#dfe6f2}QPushButton#quiet{background:transparent;border:0;padding:6px;color:#b7b7c2}QPlainTextEdit{background:#111114;color:#dddde2;border:1px solid #3c3c43;border-radius:8px;padding:10px}QCheckBox{color:#bbbcc4;font-size:12px}"""
+DIALOG_STYLE="""QDialog{background:#0b0d13;color:#eeeeef;border:1px solid #232733;border-radius:14px}QLabel{color:#aaaab5;background:transparent;font-size:13px}QLabel#heading{color:#f0f0f2;font-size:21px;font-weight:600}QLineEdit{background:#100b1a;color:#ece4f8;border:1px solid #33244a;border-radius:10px;padding:10px;font-size:14px;min-width:250px}QLineEdit:focus{border-color:#9b6cf0}QPushButton{background:#161a22;color:#e8ebf1;border:1px solid #2a2f3b;border-radius:15px;padding:8px 18px;font-size:13px}QPushButton:hover{background:#1f2430;border-color:#3a4150}QPushButton#primary{background:#ffffff;color:#05060a;border:0;border-radius:15px;font-weight:600}QPushButton#primary:hover{background:#dfe6f2}QPushButton#quiet{background:transparent;border:0;padding:6px;color:#b7b7c2}QPlainTextEdit{background:#111114;color:#dddde2;border:1px solid #3c3c43;border-radius:8px;padding:10px}QCheckBox{color:#bbbcc4;font-size:12px}"""
 
 class NovaDialog(QDialog):
     def __init__(self,parent,title,subtitle='',symbol=None):
@@ -227,7 +227,11 @@ def _map_rgb(r,g,b,light,accent):
 
 def styled(style,browser):
     """Apply accent, light theme or private grey to a stylesheet / HTML string."""
-    private,light,accent=theme_state(browser)
+    return _styled(style,*theme_state(browser))
+
+@_lru(maxsize=256)
+def _styled(style,private,light,accent):
+    """Cached: the same stylesheets are restyled for every page, menu and dialog."""
     if private:return neutral_style(style)
     def hexed(match):
         value=match.group()[1:]

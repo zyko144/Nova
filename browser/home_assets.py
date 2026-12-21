@@ -23,7 +23,7 @@ def data_image(name,width):
     return 'data:image/png;base64,'+base64.b64encode(bytes(array)).decode()
 
 def build_home(template,shortcuts,data):
-    brands=data_image('nova-shortcuts.png',384);controls=data_image('nova-controls.png',384)
+    brands=data_image('nova-shortcuts.png',264);controls=data_image('nova-controls.png',240)  # 2x of the displayed size
     hidden={canonical_url(u) for u in data.get('hidden_shortcuts',[])}
     items=[{'title':n,'url':u,'index':i,'fallback':s} for i,(n,u,s) in enumerate(shortcuts[:-1]) if canonical_url(u) not in hidden]
     for entry in data.get('shortcuts',[]):
@@ -48,7 +48,7 @@ def build_home(template,shortcuts,data):
     result=result.replace("default-src 'none';", "default-src 'none'; img-src data:;")
     css=f'''.brandSprite{{display:block;width:44px;height:44px;background-image:url('{brands}');background-size:132px 88px;background-repeat:no-repeat}}.customInitial{{font-size:26px;color:#c7a0ff;font-weight:600}}.siteIcon{{width:36px;height:36px;border-radius:9px;object-fit:contain}}.links{{justify-content:center;gap:32px;flex-wrap:wrap}}.tile{{width:90px;height:76px;border-radius:22px}}.tile svg{{width:34px;height:34px}}.links a{{font-size:14px}}'''
     if controls:
-        css+=f'''.novaControl{{display:inline-block;width:30px;height:30px;background-image:url('{controls}');background-size:120px 120px;background-repeat:no-repeat}}.settings svg{{display:none}}.settings:after{{content:'';width:30px;height:30px;background-image:url('{controls}');background-size:120px 120px;background-position:0 -60px}}.shield{{background:none;clip-path:none;width:30px;height:30px}}.shield:after{{content:'';width:30px;height:30px;display:block;background-image:url('{controls}');background-size:120px 120px;background-position:-30px -60px}}'''
+        css+=f''':root{{--nc:url('{controls}')}}.novaControl{{display:inline-block;width:30px;height:30px;background-image:var(--nc);background-size:120px 120px;background-repeat:no-repeat}}.settings svg{{display:none}}.settings:after{{content:'';width:30px;height:30px;background-image:var(--nc);background-size:120px 120px;background-position:0 -60px}}.shield{{background:none;clip-path:none;width:30px;height:30px}}.shield:after{{content:'';width:30px;height:30px;display:block;background-image:var(--nc);background-size:120px 120px;background-position:-30px -60px}}'''
         result=result.replace('<span class="shield">✓</span>','<span class="shield"></span>')
     result=result.replace('<div class="privacy">','<a class="privacy" href="https://nova.local/vpn" style="text-decoration:none">').replace('</small></div><main>','</small></a><main>')
     prefs=data.get('preferences',{})

@@ -7,6 +7,7 @@
 - Page d’accueil épurée : plus de vagues, une seule lumière bleue douce.
 - Paramètres refaits : menu de gauche plus fin avec repère blanc, cartes et réglages plus sobres.
 - Le violet reste disponible dans les couleurs d’accent.
+- Plus léger : la page Nouvel onglet passe de 306 Ko à 84 Ko, styles mis en cache.
 
 ## 4.6.0 — Nova plus rapide et plus stable
 
