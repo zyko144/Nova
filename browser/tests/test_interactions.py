@@ -55,6 +55,6 @@ class InteractionTest(unittest.TestCase):
         self.assertLessEqual(window.top_tabs.tabRect(window.top_tabs.count()-1).right(),window.top_tabs.width())
         while window.tabs.count()>1:window.close_tab(window.tabs.count()-1)
         window.close_tab(0);self.assertEqual(window.tabs.count(),1)
-        self.assertEqual(window.current().page().backgroundColor().name(),'#07060e')
+        self.assertEqual(window.current().page().backgroundColor().name(),'#05060a')
         window.close();self.app.processEvents()
 if __name__=='__main__':unittest.main()
