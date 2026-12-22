@@ -1,3 +1,10 @@
+## 4.7.1 — Paramètres remis au propre
+
+- Tous les réglages sont alignés pareil : texte à gauche, interrupteur ou bouton à droite.
+- La recherche de réglages trouve maintenant aussi les simples interrupteurs.
+- Chaque page dit ce qu’elle contient ; plus de titres en double.
+- Corrigé : interrupteurs coupés dans Confidentialité, listes déroulantes sans flèche, derniers restes de violet.
+
 ## 4.7.0 — Nouveau style Nova
 
 - Refonte complète dans le style de Clipz et du launcher : le même bleu (#5b9cf0), fond noir bleuté uni, bordures fines.

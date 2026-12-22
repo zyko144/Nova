@@ -19,7 +19,7 @@ def text(value,style=None):
 
 def card(title,subtitle=''):
     frame=QFrame();frame.setObjectName('card');layout=QVBoxLayout(frame);layout.setContentsMargins(24,22,24,22);layout.setSpacing(14)
-    layout.addWidget(text(title,'cardTitle'))
+    if title:layout.addWidget(text(title,'cardTitle'))
     if subtitle:layout.addWidget(text(subtitle))
     return frame,layout
 
@@ -30,25 +30,22 @@ def action(layout,label,callback,primary=False):
     button.clicked.connect(callback);layout.addWidget(button,0,Qt.AlignmentFlag.AlignLeft);return button
 
 def setting_action(layout,title,description,button_text,callback,primary=False):
-    row=QHBoxLayout();row.setSpacing(24)
-    labels=QVBoxLayout();labels.setSpacing(5);labels.addWidget(text(title,'rowTitle'));labels.addWidget(text(description,'rowHint'));row.addLayout(labels,1)
     button=QPushButton(button_text);button.setMinimumWidth(130);button.setMaximumWidth(220)
     if primary:button.setObjectName('primary')
-    button.clicked.connect(callback);row.addWidget(button,0,Qt.AlignmentFlag.AlignVCenter)
-    layout.addLayout(row);return button
+    button.clicked.connect(callback);preference_row(layout,title,description,button);return button
 
 def section(layout,title,description=''):
     block=QWidget();content=QVBoxLayout(block);content.setContentsMargins(0,0,0,0);content.setSpacing(10)
-    label=text(title,'sectionTitle');label.setStyleSheet('font-size:19px;font-weight:600;color:#f6f0ff;padding-top:6px');content.addWidget(label)
+    label=text(title,'sectionTitle');label.setIndent(0);label.setStyleSheet('font-size:19px;font-weight:600;color:#f4f6fa;padding-top:6px');content.addWidget(label)
     if description:
-        hint=text(description);hint.setStyleSheet('font-size:13px;color:#a79cb8');content.addWidget(hint)
+        hint=text(description);hint.setStyleSheet('font-size:13px;color:#8b93a3');content.addWidget(hint)
     frame=QFrame();frame.setObjectName('settingGroup');rows=QVBoxLayout(frame);rows.setContentsMargins(0,0,0,0);rows.setSpacing(0);content.addWidget(frame);layout.addWidget(block);return rows
 
 def preference_row(layout,title,description,control):
     control.setAccessibleName(title);control.setAccessibleDescription(description)
-    row=QWidget();row.setObjectName('preferenceRow');h=QHBoxLayout(row);h.setContentsMargins(20,12,20,12);h.setSpacing(22);labels=QVBoxLayout();labels.setSpacing(4);name=text(title);name.setObjectName('rowName');name.setStyleSheet('color:#f1ebfa;font-size:15px;font-weight:500');labels.addWidget(name)
+    row=QWidget();row.setObjectName('preferenceRow');h=QHBoxLayout(row);side=0 if layout.contentsMargins().left() else 20;h.setContentsMargins(side,12,side,12);h.setSpacing(22);labels=QVBoxLayout();labels.setSpacing(4);name=text(title);name.setObjectName('rowName');name.setStyleSheet('color:#eef1f6;font-size:15px;font-weight:500');labels.addWidget(name)
     if description:
-        hint=text(description);hint.setObjectName('rowHint');hint.setStyleSheet('color:#a79cb8;font-size:13px');labels.addWidget(hint)
+        hint=text(description);hint.setObjectName('rowHint');hint.setStyleSheet('color:#8b93a3;font-size:13px');labels.addWidget(hint)
     row.setMinimumHeight(56);h.addLayout(labels,1);h.addWidget(control,0,Qt.AlignmentFlag.AlignVCenter|Qt.AlignmentFlag.AlignRight);layout.addWidget(row);return row
 
 def connect_owned(signal,callback,owner):
@@ -105,6 +102,7 @@ class Toggle(QCheckBox):
         super().setChecked(value)
         if self._anim.state()!=self._anim.State.Running:self._pos=1.0 if self.isChecked() else 0.0;self.update()
     def sizeHint(self):return QSize(340,34) if self.text() else QSize(48,28)
+    def minimumSizeHint(self):return self.sizeHint()  # sinon la case se fait rogner dans une rangée étroite
     def paintEvent(self,event):
         from glow import accent,tint,lighter,find_browser,blob
         from PySide6.QtCore import QPointF
@@ -113,18 +111,18 @@ class Toggle(QCheckBox):
         color=ink(browser,'#b8b8bd') if private else accent(browser)
         painter=QPainter(self);painter.setOpacity(1 if self.isEnabled() else .4);painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         if self.text():
-            font=QFont('Segoe UI');font.setPixelSize(15);painter.setFont(font);painter.setPen(ink(browser,'#e9e2f4'))
+            font=QFont('Segoe UI');font.setPixelSize(15);painter.setFont(font);painter.setPen(ink(browser,'#eef1f6'))
             painter.drawText(self.rect().adjusted(0,0,-64,0),Qt.AlignmentFlag.AlignVCenter|Qt.AlignmentFlag.AlignLeft,self.text())
         w,h=44.0,24.0;x=self.width()-w-2;y=(self.height()-h)/2;p=self._pos
         track=QRectF(x,y,w,h)
-        off=ink(browser,'#2c2738' if not private else '#3a3a40')
+        off=ink(browser,'#2a303b' if not private else '#3a3a40')
         on=QLinearGradient(track.topLeft(),track.topRight());on.setColorAt(0,color);on.setColorAt(1,lighter(color,135))
         painter.setPen(Qt.PenStyle.NoPen);painter.setBrush(off);painter.drawRoundedRect(track,h/2,h/2)
         if p>0:
             painter.setOpacity((1 if self.isEnabled() else .4)*p);painter.setBrush(on);painter.drawRoundedRect(track,h/2,h/2)
             painter.setOpacity(1 if self.isEnabled() else .4)
         knob=QPointF(x+12+(w-24)*p,y+h/2)
-        painter.setBrush(QColor('#ffffff') if p>.5 else ink(browser,'#bdb6cb'));painter.drawEllipse(knob,8.5,8.5)
+        painter.setBrush(QColor('#ffffff') if p>.5 else ink(browser,'#b8c0cd'));painter.drawEllipse(knob,8.5,8.5)
         if self.hasFocus():
             painter.setPen(QPen(tint(lighter(color,150),160),1.2));painter.setBrush(Qt.BrushStyle.NoBrush);painter.drawRoundedRect(track.adjusted(-3,-3,3,3),h/2+3,h/2+3)
     def hitButton(self,pos):return self.rect().contains(pos)
@@ -281,7 +279,7 @@ class AccountPage(InternalPage):
         outer.addWidget(text('Votre compte','pageTitle'))
         outer.addWidget(text('Retrouvez votre identité Google dans Nova.'))
         frame,body=card('Google');frame.setMaximumWidth(580)
-        row=QHBoxLayout();self.avatar=QLabel();self.avatar.setFixedSize(56,56);self.avatar.setAlignment(Qt.AlignmentFlag.AlignCenter);self.avatar.setStyleSheet('background:#20132f;border-radius:28px;color:#d1afff;font-size:23px');row.addWidget(self.avatar)
+        row=QHBoxLayout();self.avatar=QLabel();self.avatar.setFixedSize(56,56);self.avatar.setAlignment(Qt.AlignmentFlag.AlignCenter);self.avatar.setStyleSheet('background:#101a2b;border-radius:28px;color:#d1afff;font-size:23px');row.addWidget(self.avatar)
         labels=QVBoxLayout();self.identity=text('Non connecté','cardTitle');self.email=text('');labels.addWidget(self.identity);labels.addWidget(self.email);row.addLayout(labels);row.addStretch();body.addLayout(row)
         self.status=text('Connectez-vous avec Google pour afficher votre nom et votre photo.');body.addWidget(self.status)
         self.signin=action(body,'Continuer avec Google',lambda:browser.sync_client.google.start(''),True)
@@ -299,11 +297,12 @@ class AccountPage(InternalPage):
         if client.avatar.isNull():self.avatar.setPixmap(QPixmap());self.avatar.setText((client.google_profile.get('name') or client.email or 'G')[:1].upper())
         else:self.avatar.setText('');self.avatar.setPixmap(client.avatar.scaled(56,56,Qt.AspectRatioMode.KeepAspectRatio,Qt.TransformationMode.SmoothTransformation))
 
+SUBTITLES={'Apparence':'Thème, couleur et taille de l’interface.','Onglets':'Comment vos onglets s’affichent et se rangent.','Confidentialité':'Ce que Nova envoie, garde et protège.','Téléchargements':'L’emplacement est demandé pour chaque fichier.','Extensions et publicités':'Blocage des publicités et scripts personnels.','Recherche':'Moteur de recherche et suggestions.','Performances':'Mémoire, onglets en veille et espace disque.','Compte et démarrage':'Ouverture de Nova, profil et téléphone.','À propos':'Version, mises à jour et diagnostic.','Identifiants et saisie':'Un coffre local, protégé par votre session Windows.'}
 class SettingsPage(InternalPage):
     sections=[('Apparence','palette'),('Onglets','tabs'),('Confidentialité','shield'),('VPN','shield'),('Téléchargements','download'),('Extensions et publicités','extensions'),('Recherche','search'),('Performances','performance'),('Compte et démarrage','profile'),('À propos','info'),('Identifiants et saisie','key')]
     def __init__(self,browser):
         super().__init__('settings','Paramètres',browser)
-        self.setStyleSheet(self.styleSheet()+SETTINGS_STYLE)
+        self.setStyleSheet(self.styleSheet()+SETTINGS_STYLE+f'QComboBox::down-arrow{{image:url("{(ASSETS/"import-chevron.svg").as_posix()}");width:14px;height:14px}}')
         root=QHBoxLayout(self);root.setContentsMargins(0,0,0,0);root.setSpacing(0)
         sidebar=QFrame();sidebar.setObjectName('sidebar');sidebar.setFixedWidth(240);side=QVBoxLayout(sidebar);side.setContentsMargins(0,24,0,20);side.setSpacing(0)
         brand=QHBoxLayout();brand.setContentsMargins(22,0,18,0);brand.setSpacing(12);logo=QLabel();logo.setPixmap(browser.windowIcon().pixmap(34,34));brand.addWidget(logo)
@@ -320,7 +319,7 @@ class SettingsPage(InternalPage):
         side.addWidget(self.nav,1);footer=text('Nova '+VERSION,'sideFooter');footer.setContentsMargins(22,10,18,0);side.addWidget(footer);root.addWidget(sidebar)
         content=QWidget();self.content=content;content.setFixedWidth(min(980,max(0,browser.width()-240)));col=QVBoxLayout(content);col.setContentsMargins(48,36,48,24);col.setSpacing(24)
         from glow import GlowTitle
-        header=QHBoxLayout();titles=QVBoxLayout();titles.setSpacing(2);titleLabel=GlowTitle('Paramètres',browser,28);titleLabel.setMinimumWidth(260);titles.addWidget(titleLabel);subtitle=text('Personnalisez votre navigateur.','pageSubtitle');titles.addWidget(subtitle);header.addLayout(titles);header.addStretch()
+        header=QHBoxLayout();titles=QVBoxLayout();titles.setSpacing(2);titleLabel=GlowTitle('Paramètres',browser,28);titleLabel.setMinimumWidth(260);titles.addWidget(titleLabel);subtitle=text('','pageSubtitle');subtitle.setMinimumWidth(420);titles.addWidget(subtitle);header.addLayout(titles);header.addStretch()
         search=QLineEdit();search.setObjectName('settingsSearch');search.setPlaceholderText('Rechercher un réglage…');search.setMaximumWidth(320);search.setMinimumWidth(180);search.setFixedHeight(42)
         from menus import menu_icon as _mi
         search.addAction(_mi('search',18,'#8b93a3'),QLineEdit.ActionPosition.LeadingPosition);search.setClearButtonEnabled(True);header.addWidget(search,0,Qt.AlignmentFlag.AlignTop);col.addLayout(header)
@@ -337,7 +336,7 @@ class SettingsPage(InternalPage):
             pass
         for area in self.findChildren(QScrollArea):
             area.viewport().setAutoFillBackground(False);area.setStyleSheet('QScrollArea{background:transparent;border:0}')
-        self.nav.currentRowChanged.connect(lambda i:(titleLabel.setText(self.sections[i][0]),titleLabel.updateGeometry()) if 0<=i<len(self.sections) else None)
+        self.nav.currentRowChanged.connect(lambda i:(titleLabel.setText(self.sections[i][0]),subtitle.setText(SUBTITLES.get(self.sections[i][0],'')),titleLabel.updateGeometry()) if 0<=i<len(self.sections) else None)
         self.nav.currentRowChanged.connect(self.stack.setCurrentIndex);self.nav.setCurrentRow(0)
         self.stack.currentChanged.connect(self.animate_section)
         search.textChanged.connect(lambda value:self.filter(value))
@@ -370,11 +369,11 @@ class SettingsPage(InternalPage):
         if hasattr(self,'content'):self.content.setFixedWidth(min(980,max(0,self.width()-240)))
         if hasattr(self,'appearance_preview'):self.appearance_preview.setVisible(self.width()>=1050)
     def toggle(self,layout,label,key,default=False,callback=None):
-        button=Toggle(label);button.setFixedHeight(33);layout.addWidget(button);return bind_preference(self.browser,button,key,default,callback)
+        button=Toggle();preference_row(layout,label,'',button);return bind_preference(self.browser,button,key,default,callback)
     def build_section(self,index,layout):
         b=self.browser
         if index==0:
-            frame,c=card('Apparence','Choisissez votre ambiance Nova.');layout.addWidget(frame)
+            frame,c=card('');layout.addWidget(frame)
             appearance=QHBoxLayout();appearance.setSpacing(28)
             preview=QLabel();self.appearance_preview=preview;preview.setFixedSize(290,155);pixmap=QPixmap(str(ASSETS/'home-preview.png'))
             if not pixmap.isNull():preview.setPixmap(pixmap.scaled(290,155,Qt.AspectRatioMode.KeepAspectRatio,Qt.TransformationMode.SmoothTransformation))
@@ -410,7 +409,7 @@ class SettingsPage(InternalPage):
             frame,c=card('Confidentialité et sécurité','Gardez le contrôle sur vos données.');layout.addWidget(frame)
             action(c,'Ouvrir les options de confidentialité',lambda:self.nav.setCurrentRow(2))
         elif index==1:
-            frame,c=card('Onglets');layout.addWidget(frame)
+            frame,c=card('');layout.addWidget(frame)
             self.toggle(c,'Afficher les icônes des onglets','tab_icons',True,b.update_tab_style)
             self.toggle(c,'Onglets compacts','compact_tabs',False,b.update_tab_style)
             vertical=Toggle();bind_preference(b,vertical,'vertical_tabs',False,b.set_vertical_tabs)
@@ -424,7 +423,7 @@ class SettingsPage(InternalPage):
         elif index==2:
             rows=section(layout,'Envois de texte','Contrôlez les services facultatifs qui reçoivent votre saisie.')
             def switch(key,default,callback=None):
-                t=Toggle('');t.setFixedSize(42,24);return bind_preference(b,t,key,default,callback)
+                t=Toggle('');t.setFixedSize(48,24);return bind_preference(b,t,key,default,callback)
             master=switch('text_services',True,b.set_text_services);ai=switch('ai_suggestions',True,b.set_online_suggestions);translation=switch('online_translation',True)
             preference_row(rows,'Services de texte en ligne','Désactive les suggestions distantes et la traduction de Nova.',master)
             preference_row(rows,'Suggestions en ligne','Le texte saisi est envoyé au service Nova pour proposer des recherches.',ai)
@@ -486,10 +485,10 @@ class SettingsPage(InternalPage):
             c.addWidget(text('Nova ne fournit pas encore de tunnel VPN. Un simple changement d’icône ne protège pas votre trafic. Vous pouvez utiliser le VPN Windows ou celui de votre fournisseur.'))
             action(c,'Ouvrir les paramètres VPN Windows',lambda:__import__('PySide6.QtGui',fromlist=['QDesktopServices']).QDesktopServices.openUrl(QUrl('ms-settings:network-vpn')))
         elif index==4:
-            frame,c=card('Téléchargements','Choisissez l’emplacement pour chaque fichier.');layout.addWidget(frame);action(c,'Voir les téléchargements de cette session',b.downloads_menu)
+            frame,c=card('');layout.addWidget(frame);action(c,'Voir les téléchargements de cette session',b.downloads_menu)
             c.addWidget(text('Le lecteur vidéo utilise le gestionnaire de téléchargements du moteur Edge intégré.'))
         elif index==5:
-            frame,c=card('Extensions et publicités','uBlock Origin Lite est intégré au moteur vidéo compatible.');layout.addWidget(frame)
+            frame,c=card('Bloqueur de publicités','uBlock Origin Lite est intégré au moteur vidéo compatible.');layout.addWidget(frame)
             self.toggle(c,'Activer le bloqueur de publicités','adblock',True,b.set_adblock)
             action(c,'Ouvrir le bloqueur et ses réglages',b.open_blocker_settings)
             c.addWidget(text('Moteur classique : pubs et traqueurs connus bloqués par Nova (compteur dans le cadenas). Moteur compatible : uBlock Origin Lite.'))
@@ -576,7 +575,7 @@ class SettingsPage(InternalPage):
             action(layout,"Importer mes données…",b.open_import)
             frame,c=card('Compte Google','Votre nom, votre photo et votre identité dans Nova.');layout.addWidget(frame);action(c,'Ouvrir mon compte',b.open_account,True);c.addWidget(text('Connexion Google uniquement pour le moment. La synchronisation cloud reste désactivée.'))
         elif index==10:
-            frame,c=card('Identifiants et saisie','Un coffre local, protégé par votre session Windows.');layout.addWidget(frame)
+            frame,c=card('');layout.addWidget(frame)
             self.toggle(c,'Proposer d’enregistrer les mots de passe','save_passwords',True)
             self.toggle(c,'Remplir les identifiants enregistrés sur le même site','autofill',True)
             self.toggle(c,'Retenir les adresses e-mail utilisées dans les formulaires','remember_emails',True)
